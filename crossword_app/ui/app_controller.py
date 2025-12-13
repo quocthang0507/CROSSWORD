@@ -6,7 +6,7 @@ from PyQt6.QtCore import QObject, Qt
 from PyQt6.QtWidgets import QMessageBox
 from PyQt6.QtWidgets import QApplication
 
-from crossword_app.repository.json_repo import ensure_sample_data
+from crossword_app.repository.json_repo import ensure_sample_data_from_default
 from crossword_app.services.puzzle_service import PuzzleService
 from crossword_app.services.app_settings import AppSettings, load_settings, save_settings
 from crossword_app.ui.manage_window import ManageWindow
@@ -19,11 +19,15 @@ from crossword_app.ui.dialogs import AboutDialog
 class AppController(QObject):
     """Orchestrates window navigation and shared services."""
 
-    def __init__(self, app: QApplication, data_file: Path) -> None:
-        """Create controller with data file path."""
+    def __init__(self, app: QApplication, data_file: Path, *, default_data_file: Path | None = None) -> None:
+        """Create controller with data file path.
+
+        default_data_file is used only when data_file doesn't exist yet (first run).
+        """
         super().__init__()
         self._app = app
         self._data_file = data_file
+        self._default_data_file = default_data_file
         self._service = PuzzleService(data_file)
         self._settings_path = data_file.parent / "settings.json"
         self._settings: AppSettings = load_settings(self._settings_path)
@@ -39,7 +43,7 @@ class AppController(QObject):
         self._settings = load_settings(self._settings_path)
         self._theme.base_font_pt = self._settings.base_font_pt
         self._theme.apply(self._app)
-        ensure_sample_data(self._data_file)
+        ensure_sample_data_from_default(self._data_file, self._default_data_file)
         _, report = self._service.load()
         self._show_report_if_needed(report)
 

@@ -51,7 +51,11 @@ class JsonPuzzleSetRepository:
 
 
 def ensure_sample_data(file_path: Path) -> None:
-    """Create a small sample dataset if the file does not exist."""
+    """Create a small sample dataset if the file does not exist.
+
+    If a packaged build includes a default puzzles.json, callers should prefer
+    passing that file into ensure_sample_data_from_default().
+    """
     if file_path.exists():
         return
 
@@ -94,3 +98,21 @@ def ensure_sample_data(file_path: Path) -> None:
 
     file_path.parent.mkdir(parents=True, exist_ok=True)
     file_path.write_text(json.dumps(sample, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def ensure_sample_data_from_default(file_path: Path, default_source: Path | None) -> None:
+    """Ensure the target data file exists.
+
+    - If file_path already exists: do nothing.
+    - Else if default_source exists: copy it.
+    - Else: create a small built-in sample dataset.
+    """
+    if file_path.exists():
+        return
+
+    if default_source is not None and default_source.exists():
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        file_path.write_text(default_source.read_text(encoding="utf-8"), encoding="utf-8")
+        return
+
+    ensure_sample_data(file_path)

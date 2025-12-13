@@ -57,15 +57,16 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --onedir  --windowed --name Crossword-Portable --icon assets/icon.ico main.py
-          pyinstaller --noconfirm --clean --onefile --windowed --name Crossword          --icon assets/icon.ico main.py
+          # Windows uses ';' as the --add-data separator.
+          pyinstaller --noconfirm --clean --onedir  --windowed --name Crossword-Portable --icon assets/icon.ico --add-data "assets;assets" --add-data "data;data" main.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name Crossword          --icon assets/icon.ico --add-data "assets;assets" --add-data "data;data" main.py
 
       - name: Build (PyInstaller) - Linux
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          pyinstaller --noconfirm --clean --onedir  --windowed --name Crossword-Portable main.py
-          pyinstaller --noconfirm --clean --onefile --windowed --name Crossword main.py
+          pyinstaller --noconfirm --clean --onedir  --windowed --name Crossword-Portable --add-data "assets:assets" --add-data "data:data" main.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name Crossword          --add-data "assets:assets" --add-data "data:data" main.py
 
       - name: Build (PyInstaller) - macOS (.app)
         if: runner.os == 'macOS'
@@ -85,8 +86,12 @@ jobs:
           sips -z 1024 1024 assets/icon.png --out build/icon.iconset/icon_512x512@2x.png
           iconutil -c icns build/icon.iconset -o build/icon.icns
 
-          pyinstaller --noconfirm --clean --onedir --windowed --name Crossword          --icon build/icon.icns main.py
-          pyinstaller --noconfirm --clean --onedir --windowed --name Crossword-Portable --icon build/icon.icns main.py
+          pyinstaller --noconfirm --clean --onedir --windowed --name Crossword          --icon build/icon.icns --osx-bundle-identifier com.quocthang0507.crossword          --add-data "assets:assets" --add-data "data:data" main.py
+          pyinstaller --noconfirm --clean --onedir --windowed --name Crossword-Portable --icon build/icon.icns --osx-bundle-identifier com.quocthang0507.crossword.portable --add-data "assets:assets" --add-data "data:data" main.py
+
+          # Ad-hoc sign the bundles so they run more reliably (esp. Qt plugins) when downloaded.
+          codesign --force --deep --sign - dist/Crossword.app
+          codesign --force --deep --sign - dist/Crossword-Portable.app
 
       - name: Package (Windows)
         if: runner.os == 'Windows'

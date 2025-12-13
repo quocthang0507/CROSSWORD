@@ -44,7 +44,8 @@ def flash_background(
     base_palettes = [w.palette() for w in widgets_list]
 
     def set_on() -> None:
-        for w, pal in zip(widgets_list, base_palettes, strict=False):
+        # NOTE: zip(strict=...) is Python 3.10+. Keep compatibility with 3.9.
+        for w, pal in zip(widgets_list, base_palettes):
             p = QPalette(pal)
             p.setColor(QPalette.ColorRole.Window, color)
             w.setAutoFillBackground(True)
@@ -52,7 +53,7 @@ def flash_background(
             w.update()
 
     def set_off() -> None:
-        for w, pal in zip(widgets_list, base_palettes, strict=False):
+        for w, pal in zip(widgets_list, base_palettes):
             w.setAutoFillBackground(True)
             w.setPalette(pal)
             w.update()

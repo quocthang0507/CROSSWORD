@@ -19,6 +19,17 @@ def _is_frozen() -> bool:
 	return bool(getattr(sys, "frozen", False))
 
 
+def _get_resource_root() -> Path:
+	"""Return the root directory for bundled resources.
+
+	For PyInstaller builds, this prefers sys._MEIPASS (works for onefile and onedir).
+	For source/dev runs, this is the project root directory.
+	"""
+	if _is_frozen() and hasattr(sys, "_MEIPASS"):
+		return Path(getattr(sys, "_MEIPASS")).resolve()  # type: ignore[arg-type]
+	return Path(__file__).resolve().parent
+
+
 def _get_writable_data_file() -> Path:
 	r"""Choose a writable puzzles.json path.
 
@@ -52,11 +63,14 @@ def _get_asset_dir() -> Path:
 	"""Return the assets directory.
 
 	- Dev/source: <project_root>/assets
-	- Frozen:     <exe_dir>/assets
+	- Frozen:     <bundle_resource_root>/assets
 	"""
-	if _is_frozen():
-		return Path(sys.executable).resolve().parent / "assets"
-	return Path(__file__).resolve().parent / "assets"
+	return _get_resource_root() / "assets"
+
+
+def _get_default_data_file() -> Path:
+	"""Return the bundled default puzzles.json (if present)."""
+	return _get_resource_root() / "data" / "puzzles.json"
 
 
 def _apply_app_icon(app: QApplication) -> None:
@@ -106,7 +120,7 @@ def main() -> int:
 	apply_light_theme(app)
 
 	data_file = _get_writable_data_file()
-	controller = AppController(app, data_file)
+	controller = AppController(app, data_file, default_data_file=_get_default_data_file())
 	controller.start()
 
 	return app.exec()
