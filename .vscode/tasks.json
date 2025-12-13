@@ -17,35 +17,59 @@
   "tasks": [
     {
       "label": "Release: Tag & Push",
-      "type": "shell",
-      "command": "& { $ErrorActionPreference='Stop'; $tag='${input:releaseTag}'; if (-not $tag.StartsWith('v')) { throw 'Tag phải bắt đầu bằng v (ví dụ v1.0.0)'; }; $wt=(git status --porcelain | Out-String); if ($wt.Trim().Length -ne 0) { throw 'Working tree chưa sạch. Commit/stash trước khi tạo tag.' }; $localTag=(git tag -l $tag | Out-String); if ($localTag.Trim().Length -ne 0) { throw ('Tag đã tồn tại (local): {0}' -f $tag) }; $remoteTag=(git ls-remote --tags origin $tag | Out-String); if ($remoteTag.Trim().Length -ne 0) { throw ('Tag đã tồn tại (remote): {0}' -f $tag) }; git tag $tag; git push origin $tag }",
-      "options": {
-        "shell": {
-          "executable": "powershell.exe",
-          "args": [
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command"
-          ]
-        }
+      "type": "process",
+      "windows": {
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& { $ErrorActionPreference='Stop'; $tag='${input:releaseTag}'; if (-not $tag.StartsWith('v')) { throw 'Tag phải bắt đầu bằng v (ví dụ v1.0.0)'; }; $wt=(git status --porcelain | Out-String); if ($wt.Trim().Length -ne 0) { throw 'Working tree chưa sạch. Commit/stash trước khi tạo tag.' }; $localTag=(git tag -l $tag | Out-String); if ($localTag.Trim().Length -ne 0) { throw ('Tag đã tồn tại (local): {0}' -f $tag) }; $remoteTag=(git ls-remote --tags origin $tag | Out-String); if ($remoteTag.Trim().Length -ne 0) { throw ('Tag đã tồn tại (remote): {0}' -f $tag) }; git tag $tag; git push origin $tag }"
+        ]
+      },
+      "osx": {
+        "command": "/bin/bash",
+        "args": [
+          "-lc",
+          "set -euo pipefail; TAG=\"${input:releaseTag}\"; [[ \"$TAG\" == v* ]] || { echo \"Tag phải bắt đầu bằng v (ví dụ v1.0.0)\" >&2; exit 1; }; WT=\"$(git status --porcelain)\"; [[ -z \"$WT\" ]] || { echo \"Working tree chưa sạch. Commit/stash trước khi tạo tag.\" >&2; exit 1; }; LOCAL=\"$(git tag -l \"$TAG\")\"; [[ -z \"$LOCAL\" ]] || { echo \"Tag đã tồn tại (local): $TAG\" >&2; exit 1; }; REMOTE=\"$(git ls-remote --tags origin \"$TAG\")\"; [[ -z \"$REMOTE\" ]] || { echo \"Tag đã tồn tại (remote): $TAG\" >&2; exit 1; }; git tag \"$TAG\"; git push origin \"$TAG\""
+        ]
+      },
+      "linux": {
+        "command": "/bin/bash",
+        "args": [
+          "-lc",
+          "set -euo pipefail; TAG=\"${input:releaseTag}\"; [[ \"$TAG\" == v* ]] || { echo \"Tag phải bắt đầu bằng v (ví dụ v1.0.0)\" >&2; exit 1; }; WT=\"$(git status --porcelain)\"; [[ -z \"$WT\" ]] || { echo \"Working tree chưa sạch. Commit/stash trước khi tạo tag.\" >&2; exit 1; }; LOCAL=\"$(git tag -l \"$TAG\")\"; [[ -z \"$LOCAL\" ]] || { echo \"Tag đã tồn tại (local): $TAG\" >&2; exit 1; }; REMOTE=\"$(git ls-remote --tags origin \"$TAG\")\"; [[ -z \"$REMOTE\" ]] || { echo \"Tag đã tồn tại (remote): $TAG\" >&2; exit 1; }; git tag \"$TAG\"; git push origin \"$TAG\""
+        ]
       },
       "problemMatcher": []
     },
     {
       "label": "Release: Commit + Tag & Push",
-      "type": "shell",
-      "command": "& { $ErrorActionPreference='Stop'; $tag='${input:releaseTag}'; $msg='${input:releaseCommitMessage}'; if (-not $tag.StartsWith('v')) { throw 'Tag phải bắt đầu bằng v (ví dụ v1.0.0)'; }; if ([string]::IsNullOrWhiteSpace($msg)) { $msg = 'Prepare release' }; git rev-parse --is-inside-work-tree | Out-Null; git add -A; $staged=(git diff --cached --name-only | Out-String); if ($staged.Trim().Length -ne 0) { git commit -m $msg } else { Write-Host 'No staged changes to commit; continuing...' }; $wt=(git status --porcelain | Out-String); if ($wt.Trim().Length -ne 0) { throw 'Working tree vẫn chưa sạch sau commit. Hãy kiểm tra file untracked/merge conflict.' }; $localTag=(git tag -l $tag | Out-String); if ($localTag.Trim().Length -ne 0) { throw ('Tag đã tồn tại (local): {0}' -f $tag) }; $remoteTag=(git ls-remote --tags origin $tag | Out-String); if ($remoteTag.Trim().Length -ne 0) { throw ('Tag đã tồn tại (remote): {0}' -f $tag) }; git tag $tag; git push origin $tag }",
-      "options": {
-        "shell": {
-          "executable": "powershell.exe",
-          "args": [
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command"
-          ]
-        }
+      "type": "process",
+      "windows": {
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          "& { $ErrorActionPreference='Stop'; $tag='${input:releaseTag}'; $msg='${input:releaseCommitMessage}'; if (-not $tag.StartsWith('v')) { throw 'Tag phải bắt đầu bằng v (ví dụ v1.0.0)'; }; if ([string]::IsNullOrWhiteSpace($msg)) { $msg = 'Prepare release' }; git rev-parse --is-inside-work-tree | Out-Null; git add -A; $staged=(git diff --cached --name-only | Out-String); if ($staged.Trim().Length -ne 0) { git commit -m $msg } else { Write-Host 'No staged changes to commit; continuing...' }; $wt=(git status --porcelain | Out-String); if ($wt.Trim().Length -ne 0) { throw 'Working tree vẫn chưa sạch sau commit. Hãy kiểm tra file untracked/merge conflict.' }; $localTag=(git tag -l $tag | Out-String); if ($localTag.Trim().Length -ne 0) { throw ('Tag đã tồn tại (local): {0}' -f $tag) }; $remoteTag=(git ls-remote --tags origin $tag | Out-String); if ($remoteTag.Trim().Length -ne 0) { throw ('Tag đã tồn tại (remote): {0}' -f $tag) }; git tag $tag; git push origin $tag }"
+        ]
+      },
+      "osx": {
+        "command": "/bin/bash",
+        "args": [
+          "-lc",
+          "set -euo pipefail; TAG=\"${input:releaseTag}\"; MSG=\"${input:releaseCommitMessage}\"; [[ \"$TAG\" == v* ]] || { echo \"Tag phải bắt đầu bằng v (ví dụ v1.0.0)\" >&2; exit 1; }; [[ -n \"${MSG// }\" ]] || MSG=\"Prepare release\"; git rev-parse --is-inside-work-tree >/dev/null; git add -A; STAGED=\"$(git diff --cached --name-only)\"; if [[ -n \"$STAGED\" ]]; then git commit -m \"$MSG\"; else echo \"No staged changes to commit; continuing...\"; fi; WT=\"$(git status --porcelain)\"; [[ -z \"$WT\" ]] || { echo \"Working tree vẫn chưa sạch sau commit. Hãy kiểm tra file untracked/merge conflict.\" >&2; exit 1; }; LOCAL=\"$(git tag -l \"$TAG\")\"; [[ -z \"$LOCAL\" ]] || { echo \"Tag đã tồn tại (local): $TAG\" >&2; exit 1; }; REMOTE=\"$(git ls-remote --tags origin \"$TAG\")\"; [[ -z \"$REMOTE\" ]] || { echo \"Tag đã tồn tại (remote): $TAG\" >&2; exit 1; }; git tag \"$TAG\"; git push origin \"$TAG\""
+        ]
+      },
+      "linux": {
+        "command": "/bin/bash",
+        "args": [
+          "-lc",
+          "set -euo pipefail; TAG=\"${input:releaseTag}\"; MSG=\"${input:releaseCommitMessage}\"; [[ \"$TAG\" == v* ]] || { echo \"Tag phải bắt đầu bằng v (ví dụ v1.0.0)\" >&2; exit 1; }; [[ -n \"${MSG// }\" ]] || MSG=\"Prepare release\"; git rev-parse --is-inside-work-tree >/dev/null; git add -A; STAGED=\"$(git diff --cached --name-only)\"; if [[ -n \"$STAGED\" ]]; then git commit -m \"$MSG\"; else echo \"No staged changes to commit; continuing...\"; fi; WT=\"$(git status --porcelain)\"; [[ -z \"$WT\" ]] || { echo \"Working tree vẫn chưa sạch sau commit. Hãy kiểm tra file untracked/merge conflict.\" >&2; exit 1; }; LOCAL=\"$(git tag -l \"$TAG\")\"; [[ -z \"$LOCAL\" ]] || { echo \"Tag đã tồn tại (local): $TAG\" >&2; exit 1; }; REMOTE=\"$(git ls-remote --tags origin \"$TAG\")\"; [[ -z \"$REMOTE\" ]] || { echo \"Tag đã tồn tại (remote): $TAG\" >&2; exit 1; }; git tag \"$TAG\"; git push origin \"$TAG\""
+        ]
       },
       "problemMatcher": []
     }
