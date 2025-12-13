@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "id": "set-sample-1",
+      "name": "Bộ đề mẫu",
+      "description": "Demo nhanh để thử chơi.",
+      "questions": [
+        {
+          "id": "q1",
+          "clue": "Thủ đô Việt Nam?",
+          "answer_plain": "HANOI",
+          "answer_display": "HÀNỘI",
+          "vertical_row": 1,
+          "vertical_letter_index": 1
+        },
+        {
+          "id": "q2",
+          "clue": "Thành phố lớn nhất Việt Nam (tên không dấu)?",
+          "answer_plain": "HOCHIMINH",
+          "answer_display": "HỒ CHÍ MINH",
+          "vertical_row": 2,
+          "vertical_letter_index": 1
+        },
+        {
+          "id": "q3",
+          "clue": "Một loại quả màu vàng, chua ngọt?",
+          "answer_plain": "XOAI",
+          "answer_display": "XOÀI",
+          "vertical_row": 3,
+          "vertical_letter_index": 1
+        }
+      ]
+    }
+  ]
+}
