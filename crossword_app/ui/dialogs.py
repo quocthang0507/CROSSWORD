@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from PyQt6.QtWidgets import (
+    QApplication,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -31,6 +32,10 @@ class SetDialog(QDialog):
         """Create dialog."""
         super().__init__(parent)
         self.setWindowTitle(title)
+
+        app = QApplication.instance()
+        if app is not None:
+            self.setWindowIcon(app.windowIcon())
 
         self._name = QLineEdit(name)
         self._desc = QTextEdit(description)
@@ -83,6 +88,10 @@ class QuestionDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(title)
 
+        app = QApplication.instance()
+        if app is not None:
+            self.setWindowIcon(app.windowIcon())
+
         self._clue = QTextEdit(clue)
         self._clue.setFixedHeight(90)
 
@@ -133,6 +142,10 @@ class AboutDialog(QDialog):
         """Create the about dialog."""
         super().__init__(parent)
         self.setWindowTitle("Giới thiệu")
+
+        app = QApplication.instance()
+        if app is not None:
+            self.setWindowIcon(app.windowIcon())
 
         # A moderate size that stays readable and fits most screens.
         self.setMinimumSize(560, 420)

@@ -5,6 +5,7 @@ from collections.abc import Callable
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -18,6 +19,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtWidgets import QHeaderView
 
+from crossword_app.app_info import APP_NAME
 from crossword_app.models.entities import PuzzleSet, Question
 from crossword_app.services.puzzle_service import PuzzleService
 from crossword_app.ui.dialogs import QuestionDialog, SetDialog
@@ -29,7 +31,11 @@ class ManageWindow(QWidget):
     def __init__(self, service: PuzzleService, *, on_toggle_theme: Callable[[], None]) -> None:
         """Create the management window."""
         super().__init__()
-        self.setWindowTitle("Crossword - Quản lý câu hỏi")
+        self.setWindowTitle(f"{APP_NAME} - Quản lý câu hỏi")
+
+        app = QApplication.instance()
+        if app is not None:
+            self.setWindowIcon(app.windowIcon())
 
         self._service = service
         self._on_toggle_theme = on_toggle_theme

@@ -128,7 +128,8 @@ def _get_external_sound_dir() -> Path:
         return candidates[0]
 
     # In source/dev mode: project root.
-    root = Path(__file__).resolve().parents[3]
+    # sound.py -> ui -> crossword_app -> <project root>
+    root = Path(__file__).resolve().parents[2]
     return root / "assets" / "sounds"
 
 

@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QFrame,
+    QApplication,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -20,6 +21,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QPalette
 from PyQt6.QtGui import QFont
 
+from crossword_app.app_info import APP_NAME
 from crossword_app.models.entities import PuzzleSet, Question
 from crossword_app.services.crossword_engine import (
     build_layout,
@@ -39,7 +41,11 @@ class PlayWindow(QWidget):
     def __init__(self, service: PuzzleService, *, on_toggle_theme: Callable[[], None]) -> None:
         """Create play window."""
         super().__init__()
-        self.setWindowTitle("Crossword")
+        self.setWindowTitle(APP_NAME)
+
+        app = QApplication.instance()
+        if app is not None:
+            self.setWindowIcon(app.windowIcon())
 
         self._service = service
         self._on_toggle_theme = on_toggle_theme

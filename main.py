@@ -6,9 +6,10 @@ from pathlib import Path
 import platform
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtGui import QGuiApplication, QIcon
 from PyQt6.QtWidgets import QApplication
 
+from crossword_app.app_info import APP_NAME
 from crossword_app.ui.app_controller import AppController
 from crossword_app.ui.theme import apply_light_theme
 
@@ -47,6 +48,39 @@ def _get_writable_data_file() -> Path:
 	return base / "Crossword" / "puzzles.json"
 
 
+def _get_asset_dir() -> Path:
+	"""Return the assets directory.
+
+	- Dev/source: <project_root>/assets
+	- Frozen:     <exe_dir>/assets
+	"""
+	if _is_frozen():
+		return Path(sys.executable).resolve().parent / "assets"
+	return Path(__file__).resolve().parent / "assets"
+
+
+def _apply_app_icon(app: QApplication) -> None:
+	"""Apply the application icon from assets/icon.ico (fallback to icon.png)."""
+	assets = _get_asset_dir()
+	icon_ico = assets / "icon.ico"
+	icon_png = assets / "icon.png"
+	if icon_ico.exists():
+		app.setWindowIcon(QIcon(str(icon_ico)))
+	elif icon_png.exists():
+		app.setWindowIcon(QIcon(str(icon_png)))
+
+
+def _set_windows_app_user_model_id(app_id: str) -> None:
+	"""Set Windows AppUserModelID so taskbar icon isn't taken from python.exe."""
+	if platform.system().lower().startswith("windows"):
+		try:
+			import ctypes
+
+			ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(str(app_id))
+		except Exception:
+			pass
+
+
 def main() -> int:
 	"""Application entrypoint."""
 	# HiDPI friendliness: keep scaling consistent on different monitors.
@@ -65,6 +99,10 @@ def main() -> int:
 		QApplication.setAttribute(Qt.ApplicationAttribute.AA_UseHighDpiPixmaps, True)
 
 	app = QApplication(sys.argv)
+	app.setApplicationName(APP_NAME)
+	app.setApplicationDisplayName(APP_NAME)
+	_set_windows_app_user_model_id(APP_NAME.replace(" ", "."))
+	_apply_app_icon(app)
 	apply_light_theme(app)
 
 	data_file = _get_writable_data_file()

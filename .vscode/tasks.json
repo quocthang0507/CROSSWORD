@@ -1,0 +1,45 @@
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "releaseTag",
+      "type": "promptString",
+      "description": "Nhập tag release (ví dụ: v1.0.1). Workflow GitHub Actions sẽ chạy khi push tag này.",
+      "default": "v1.0.1"
+    },
+    {
+      "id": "releaseCommitMessage",
+      "type": "promptString",
+      "description": "Nhập commit message trước khi tạo tag (bỏ trống nếu muốn dùng mặc định).",
+      "default": "Prepare release"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "Release: Tag & Push",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$ErrorActionPreference='Stop'; $tag='${input:releaseTag}'; if (-not $tag.StartsWith('v')) { throw 'Tag phải bắt đầu bằng v (ví dụ v1.0.0)'; }; git status --porcelain | Out-String | ForEach-Object { if ($_.Trim().Length -ne 0) { throw 'Working tree chưa sạch. Commit/stash trước khi tạo tag.' } }; git tag $tag; git push origin $tag"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Release: Commit + Tag & Push",
+      "type": "shell",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$ErrorActionPreference='Stop'; $tag='${input:releaseTag}'; $msg='${input:releaseCommitMessage}'; if (-not $tag.StartsWith('v')) { throw 'Tag phải bắt đầu bằng v (ví dụ v1.0.0)'; }; if ([string]::IsNullOrWhiteSpace($msg)) { $msg = 'Prepare release' }; git rev-parse --is-inside-work-tree | Out-Null; git add -A; $staged=(git diff --cached --name-only | Out-String); if ($staged.Trim().Length -ne 0) { git commit -m $msg } else { Write-Host 'No staged changes to commit; continuing...' }; $wt=(git status --porcelain | Out-String); if ($wt.Trim().Length -ne 0) { throw 'Working tree vẫn chưa sạch sau commit. Hãy kiểm tra file untracked/merge conflict.' }; $localTag=(git tag -l $tag | Out-String); if ($localTag.Trim().Length -ne 0) { throw ("Tag đã tồn tại (local): {0}" -f $tag) }; $remoteTag=(git ls-remote --tags origin $tag | Out-String); if ($remoteTag.Trim().Length -ne 0) { throw ("Tag đã tồn tại (remote): {0}" -f $tag) }; git tag $tag; git push origin $tag"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

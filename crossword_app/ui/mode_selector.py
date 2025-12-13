@@ -3,7 +3,9 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QPushButton, QVBoxLayout, QWidget, QLabel, QHBoxLayout
+from PyQt6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget, QLabel, QHBoxLayout
+
+from crossword_app.app_info import APP_NAME
 
 
 class ModeSelectorWindow(QWidget):
@@ -15,7 +17,11 @@ class ModeSelectorWindow(QWidget):
     def __init__(self, *, on_toggle_theme: Callable[[], None], on_about: Callable[[], None]) -> None:
         """Create the mode selector window."""
         super().__init__()
-        self.setWindowTitle("Crossword - Chọn chế độ")
+        self.setWindowTitle(f"{APP_NAME} - Chọn chế độ")
+
+        app = QApplication.instance()
+        if app is not None:
+            self.setWindowIcon(app.windowIcon())
 
         self._on_toggle_theme = on_toggle_theme
         self._on_about = on_about

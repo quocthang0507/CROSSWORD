@@ -81,6 +81,50 @@ QLineEdit, QTextEdit, QSpinBox, QComboBox {
     border: 1px solid palette(mid);
     border-radius: 8px;
     background: palette(base);
+    color: palette(window-text);
+}
+
+QComboBox:hover {
+    border-color: palette(dark);
+}
+
+QComboBox:on {
+    background: palette(base);
+    color: palette(window-text);
+}
+
+QLineEdit, QTextEdit {
+    selection-background-color: palette(highlight);
+    selection-color: palette(highlighted-text);
+}
+
+/* Make all item views (combo popups, lists, tables) readable on hover/selection */
+QAbstractItemView {
+    selection-background-color: palette(highlight);
+    selection-color: palette(highlighted-text);
+}
+QAbstractItemView::item:hover {
+    background: palette(mid);
+    color: palette(window-text);
+}
+QAbstractItemView::item:selected {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+
+/* Specifically ensure QComboBox popup items stay readable */
+QComboBox QAbstractItemView {
+    background: palette(base);
+    color: palette(window-text);
+    outline: 0;
+}
+QComboBox QAbstractItemView::item:hover {
+    background: palette(mid);
+    color: palette(window-text);
+}
+QComboBox QAbstractItemView::item:selected {
+    background: palette(highlight);
+    color: palette(highlighted-text);
 }
 
 QListWidget, QTableWidget {
