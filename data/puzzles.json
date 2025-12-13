@@ -2,96 +2,113 @@
   "version": 1,
   "sets": [
     {
-      "id": "set-sample-1",
-      "name": "Bộ đề mẫu",
-      "description": "Demo nhanh để thử chơi.",
+      "id": "set-12c474ae0f014aceb136fadf066c73c5",
+      "name": "Một ngày làm sinh viên 2025",
+      "description": "Ngày 13/12/2025",
       "questions": [
         {
-          "id": "q1",
-          "clue": "Thủ đô Việt Nam?",
-          "answer_plain": "HANOI",
-          "answer_display": "HÀ NỘI",
+          "id": "q-4576b9dc56844586959d31bc14a3541a",
+          "clue": "Đây là tập hợp các bước hướng dẫn chi tiết để giải quyết một vấn đề, là nền tảng cốt lõi của lập trình và tin học.",
+          "answer_plain": "THUATTOAN",
+          "answer_display": "THUẬT TOÁN",
           "vertical_row": 1,
-          "vertical_letter_index": 1
-        },
-        {
-          "id": "q2",
-          "clue": "Thành phố lớn nhất Việt Nam (tên không dấu)?",
-          "answer_plain": "HOCHIMINH",
-          "answer_display": "HỒ CHÍ MINH",
-          "vertical_row": 2,
-          "vertical_letter_index": 1
-        },
-        {
-          "id": "q3",
-          "clue": "Một loại quả màu vàng, chua ngọt?",
-          "answer_plain": "XOAI",
-          "answer_display": "XOÀI",
-          "vertical_row": 3,
-          "vertical_letter_index": 1
-        }
-      ]
-    },
-    {
-      "id": "set-sample-2",
-      "name": "Bộ đề VIỆT NAM",
-      "description": "Hàng dọc ghép thành một từ có nghĩa: VIỆTNAM",
-      "questions": [
-        {
-          "id": "vn1",
-          "clue": "Thành phố biển nổi tiếng miền Nam?",
-          "answer_plain": "VUNGTAU",
-          "answer_display": "VŨNGTÀU",
-          "vertical_row": 1,
-          "vertical_letter_index": 1
-        },
-        {
-          "id": "vn2",
-          "clue": "Thủ đô Việt Nam?",
-          "answer_plain": "HANOI",
-          "answer_display": "HÀ NỘI",
-          "vertical_row": 2,
           "vertical_letter_index": 5
         },
         {
-          "id": "vn3",
-          "clue": "Từ đầu trong cụm 'Việt Nam' (4 chữ)?",
-          "answer_plain": "VIET",
-          "answer_display": "VIỆT",
+          "id": "q-48b5331859c14861870b9647e53f492f",
+          "clue": "Loại máy móc có khả năng thực hiện công việc tự động theo lập trình.",
+          "answer_plain": "ROBOT",
+          "answer_display": "ROBOT",
+          "vertical_row": 2,
+          "vertical_letter_index": 1
+        },
+        {
+          "id": "q-47d15daf02f84e66a6a6220b755b1eab",
+          "clue": "Một linh kiện điện tử nhỏ bé được ví như \"bộ não\" của máy tính, đảm nhiệm việc tính toán và điều khiển.",
+          "answer_plain": "VIXULY",
+          "answer_display": "VI XỬ LÝ",
           "vertical_row": 3,
+          "vertical_letter_index": 2
+        },
+        {
+          "id": "q-04ddca896b9046c888742b5a37fd7504",
+          "clue": "Mạng thông tin kết nối toàn cầu giữa các máy tính và thiết bị.",
+          "answer_plain": "INTERNET",
+          "answer_display": "INTERNET",
+          "vertical_row": 4,
           "vertical_letter_index": 3
         },
         {
-          "id": "vn4",
-          "clue": "Ngày lễ lớn đầu năm ở Việt Nam (3 chữ)?",
-          "answer_plain": "TET",
-          "answer_display": "TẾT",
-          "vertical_row": 4,
-          "vertical_letter_index": 1
-        },
-        {
-          "id": "vn5",
-          "clue": "Vật đội đầu truyền thống (3 chữ)?",
-          "answer_plain": "NON",
-          "answer_display": "NÓN",
+          "id": "q-d5a653e578bc4bbbac64bf2b4e9c4751",
+          "clue": "Quá trình áp dụng máy móc, robot và công nghệ để thực hiện công việc sản xuất thay cho sức lao động của con người.",
+          "answer_plain": "TUDONGHOA",
+          "answer_display": "TỰ ĐỘNG HÓA",
           "vertical_row": 5,
-          "vertical_letter_index": 1
+          "vertical_letter_index": 2
         },
         {
-          "id": "vn6",
-          "clue": "Chữ cái đầu tiên trong bảng chữ cái?",
-          "answer_plain": "A",
-          "answer_display": "A",
+          "id": "q-a90d40aaeeeb4947822eeb54c7f7140c",
+          "clue": "Quá trình thay đổi tổng thể phương thức làm việc và sinh hoạt từ môi trường truyền thống sang môi trường số.",
+          "answer_plain": "CHUYENDOISO",
+          "answer_display": "CHUYỂN ĐỔI SỐ",
           "vertical_row": 6,
+          "vertical_letter_index": 5
+        },
+        {
+          "id": "q-f5a8f369717e4e6c8bf714f6ea3d3409",
+          "clue": "Tên gọi chung cho các nền tảng trực tuyến như Facebook, TikTok, Instagram... nơi mọi người kết nối và chia sẻ thông tin.",
+          "answer_plain": "MANGXAHOI",
+          "answer_display": "MẠNG XÃ HỘI",
+          "vertical_row": 7,
+          "vertical_letter_index": 3
+        },
+        {
+          "id": "q-35bbb112cd8c459bb5a87ed5fca4c5e0",
+          "clue": "Công nghệ mô phỏng môi trường giả lập, cho phép con người nhìn thấy và tương tác với không gian ảo như thật.",
+          "answer_plain": "THUCTEAO",
+          "answer_display": "THỰC TẾ ẢO",
+          "vertical_row": 8,
+          "vertical_letter_index": 2
+        },
+        {
+          "id": "q-cd929360d78f43bd8015e50a66dc0f96",
+          "clue": "Vấn đề cực kỳ quan trọng trên không gian mạng để tránh bị mất cắp tài khoản hay thông tin cá nhân.",
+          "answer_plain": "BAOMAT",
+          "answer_display": "BẢO MẬT",
+          "vertical_row": 9,
+          "vertical_letter_index": 5
+        },
+        {
+          "id": "q-c50039c8be174f66a8a9217e34df82ce",
+          "clue": "Bên cạnh kiến thức chuyên môn, học sinh-sinh viên cần trang bị những khả năng như giao tiếp, làm việc nhóm, quản lý thời gian... Chúng được gọi chung là gì?",
+          "answer_plain": "KYNANGMEM",
+          "answer_display": "KỸ NĂNG MỀM",
+          "vertical_row": 10,
+          "vertical_letter_index": 3
+        },
+        {
+          "id": "q-04e9a3b072134a8a8d256ca63da0a2be",
+          "clue": "Xu thế kết nối, giao thương và hợp tác giữa các nước trên thế giới được gọi là gì?",
+          "answer_plain": "TOANCAU",
+          "answer_display": "TOÀN CẦU",
+          "vertical_row": 11,
           "vertical_letter_index": 1
         },
         {
-          "id": "vn7",
-          "clue": "Phần cơ thể dùng để ngửi (3 chữ)?",
-          "answer_plain": "MUI",
-          "answer_display": "MŨI",
-          "vertical_row": 7,
-          "vertical_letter_index": 1
+          "id": "q-1d2d501143604aac9b0cd838501f4045",
+          "clue": "Bước đầu tiên của chuyển đổi số, là quá trình chuyển đổi dữ liệu từ dạng vật lý (giấy tờ) sang dạng kỹ thuật số.",
+          "answer_plain": "SOHOA",
+          "answer_display": "SỐ HÓA",
+          "vertical_row": 12,
+          "vertical_letter_index": 5
+        },
+        {
+          "id": "q-993a5765c6514a0f8b581a73139a14a7",
+          "clue": "Người có khả năng sử dụng công nghệ thông tin thành thạo để học tập, làm việc và tham gia vào xã hội số được gọi là gì?",
+          "answer_plain": "CONGDANSO",
+          "answer_display": "CÔNG DÂN SỐ",
+          "vertical_row": 13,
+          "vertical_letter_index": 2
         }
       ]
     }

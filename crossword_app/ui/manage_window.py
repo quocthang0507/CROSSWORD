@@ -18,17 +18,46 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from PyQt6.QtWidgets import QHeaderView
+from PyQt6.QtGui import QBrush, QColor
 
 from crossword_app.app_info import APP_NAME
 from crossword_app.models.entities import PuzzleSet, Question
+from crossword_app.services.app_settings import AppSettings
 from crossword_app.services.puzzle_service import PuzzleService
-from crossword_app.ui.dialogs import QuestionDialog, SetDialog
+from crossword_app.services.validation import validate_document
+from crossword_app.ui.dialogs import QuestionDialog, SetDialog, SettingsDialog, ValidationReportDialog
 
 
 class ManageWindow(QWidget):
     """Window for managing puzzle sets and questions."""
 
-    def __init__(self, service: PuzzleService, *, on_toggle_theme: Callable[[], None]) -> None:
+    @staticmethod
+    def _suggest_next_vertical_row_1based(puzzle_set: PuzzleSet) -> int:
+        """Suggest the next vertical_row (1-based).
+
+        Picks the smallest unused row in range [1..len(questions)+1].
+        This keeps numbering fast when adding many questions and also
+        fills gaps after deletions.
+        """
+        used_rows = {
+            int(q.vertical_row_1based)
+            for q in puzzle_set.questions
+            if isinstance(q.vertical_row_1based, int) and int(q.vertical_row_1based) > 0
+        }
+        max_row = max(1, len(puzzle_set.questions) + 1)
+        for r in range(1, max_row + 1):
+            if r not in used_rows:
+                return r
+        return max_row
+
+    def __init__(
+        self,
+        service: PuzzleService,
+        *,
+        settings: AppSettings,
+        on_toggle_theme: Callable[[], None],
+        on_update_settings: Callable[[AppSettings], None],
+    ) -> None:
         """Create the management window."""
         super().__init__()
         self.setWindowTitle(f"{APP_NAME} - Quản lý câu hỏi")
@@ -38,7 +67,9 @@ class ManageWindow(QWidget):
             self.setWindowIcon(app.windowIcon())
 
         self._service = service
+        self._settings = settings
         self._on_toggle_theme = on_toggle_theme
+        self._on_update_settings = on_update_settings
 
         self._set_list = QListWidget()
         self._set_list.setAlternatingRowColors(True)
@@ -76,6 +107,7 @@ class ManageWindow(QWidget):
         btn_up = QPushButton("Lên")
         btn_down = QPushButton("Xuống")
         btn_save = QPushButton("Lưu JSON")
+        btn_validate = QPushButton("Kiểm tra dữ liệu")
 
         btn_add_q.clicked.connect(self._add_question)
         btn_edit_q.clicked.connect(self._edit_question)
@@ -83,20 +115,27 @@ class ManageWindow(QWidget):
         btn_up.clicked.connect(lambda: self._move_question(-1))
         btn_down.clicked.connect(lambda: self._move_question(+1))
         btn_save.clicked.connect(self._save)
+        btn_validate.clicked.connect(self._validate_data)
 
         q_btns = QHBoxLayout()
         q_btns.setSpacing(8)
-        for b in [btn_add_q, btn_edit_q, btn_del_q, btn_up, btn_down, btn_save]:
+        for b in [btn_add_q, btn_edit_q, btn_del_q, btn_up, btn_down, btn_save, btn_validate]:
             q_btns.addWidget(b)
 
         title_left = QLabel("Quản lý")
         title_left.setObjectName("Title")
+
+        btn_settings = QPushButton("Tùy chỉnh")
+        btn_settings.setFixedWidth(110)
+        btn_settings.clicked.connect(self._open_settings)
+
         btn_theme = QPushButton("Sáng/Tối")
         btn_theme.setFixedWidth(110)
         btn_theme.clicked.connect(self._on_toggle_theme)
 
         topbar = QHBoxLayout()
         topbar.addWidget(title_left, 1)
+        topbar.addWidget(btn_settings, 0)
         topbar.addWidget(btn_theme, 0)
 
         left = QVBoxLayout()
@@ -109,6 +148,12 @@ class ManageWindow(QWidget):
         right = QVBoxLayout()
         right.setSpacing(8)
         right.addWidget(QLabel("Câu hỏi"))
+
+        self._vrow_note = QLabel("")
+        self._vrow_note.setWordWrap(True)
+        self._vrow_note.setObjectName("StatusText")
+        right.addWidget(self._vrow_note)
+
         right.addWidget(self._questions)
         right.addLayout(q_btns)
 
@@ -126,6 +171,36 @@ class ManageWindow(QWidget):
         self._questions.viewport().update()
         self._set_list.viewport().update()
         self.update()
+
+    def apply_settings(self, settings: AppSettings) -> None:
+        """Apply updated settings (kept for API symmetry with PlayWindow)."""
+        self._settings = settings
+        self.update()
+
+    def _open_settings(self) -> None:
+        dlg = SettingsDialog(self, settings=self._settings)
+        if dlg.exec() != dlg.DialogCode.Accepted:
+            return
+        r = dlg.result_value()
+        self._on_update_settings(
+            AppSettings(
+                base_font_pt=int(r.base_font_pt),
+                grid_cell_gap_px=int(r.grid_cell_gap_px),
+                presenter_keep_on_secondary=bool(r.presenter_keep_on_secondary),
+                presenter_high_contrast=bool(r.presenter_high_contrast),
+            )
+        )
+
+    def _validate_data(self) -> None:
+        """Validate current in-memory document and show a report dialog."""
+        try:
+            doc = self._service.get_document()
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.critical(self, "Lỗi", f"Không thể đọc dữ liệu hiện tại: {e}")
+            return
+        report = validate_document(doc)
+        dlg = ValidationReportDialog(self, title="Kiểm tra dữ liệu bộ đề", report=report)
+        dlg.exec()
 
     def reload(self) -> None:
         """Reload UI from current document."""
@@ -169,8 +244,27 @@ class ManageWindow(QWidget):
     def _render_questions(self, puzzle_set: PuzzleSet | None) -> None:
         """Render questions table for the given set."""
         self._questions.setRowCount(0)
+        self._vrow_note.setText("")
         if not puzzle_set:
             return
+
+        # Precompute vertical_row diagnostics
+        question_count = len(puzzle_set.questions)
+        vrows: list[int] = []
+        for q in puzzle_set.questions:
+            try:
+                vrows.append(int(q.vertical_row_1based))
+            except Exception:  # noqa: BLE001
+                vrows.append(0)
+
+        counts: dict[int, int] = {}
+        for r in vrows:
+            if r > 0:
+                counts[r] = counts.get(r, 0) + 1
+
+        duplicates = sorted([r for r, c in counts.items() if c > 1])
+        missing = sorted([r for r in range(1, question_count + 1) if r not in counts]) if question_count else []
+        invalid_rows = [i + 1 for i, r in enumerate(vrows) if r < 1 or r > max(1, question_count)]
 
         for idx, q in enumerate(puzzle_set.questions, start=1):
             row = self._questions.rowCount()
@@ -185,7 +279,40 @@ class ManageWindow(QWidget):
             self._questions.setItem(row, 4, QTableWidgetItem(str(q.vertical_row_1based)))
             self._questions.setItem(row, 5, QTableWidgetItem(str(q.vertical_letter_index_1based)))
 
+            # Highlight duplicate/invalid vertical_row immediately.
+            try:
+                vrow = int(q.vertical_row_1based)
+            except Exception:  # noqa: BLE001
+                vrow = 0
+
+            is_dup = vrow in duplicates
+            is_invalid = vrow < 1 or vrow > max(1, question_count)
+            if is_dup or is_invalid:
+                # Subtle highlight using current palette highlight color with alpha.
+                highlight = self.palette().color(QPalette.ColorRole.Highlight)
+                bg = QColor(highlight)
+                bg.setAlpha(50 if is_dup else 70)
+                brush = QBrush(bg)
+                for col in range(self._questions.columnCount()):
+                    item = self._questions.item(row, col)
+                    if item is not None:
+                        item.setBackground(brush)
+
         self._questions.resizeColumnsToContents()
+
+        # Update diagnostic note.
+        parts: list[str] = []
+        if duplicates:
+            parts.append(f"Trùng vị trí hàng dọc: {duplicates}")
+        if missing:
+            parts.append(f"Thiếu vị trí hàng dọc: {missing}")
+        if invalid_rows:
+            parts.append(f"Hàng dọc không hợp lệ ở câu #: {invalid_rows}")
+        if parts:
+            self._vrow_note.setStyleSheet("font-weight: 700; color: palette(dark);")
+            self._vrow_note.setText(" | ".join(parts))
+        else:
+            self._vrow_note.setText("")
 
     def _add_set(self) -> None:
         """Add a new set."""
@@ -232,18 +359,30 @@ class ManageWindow(QWidget):
         if not set_id:
             QMessageBox.information(self, "Chọn bộ đề", "Hãy chọn một bộ đề trước.")
             return
-        dlg = QuestionDialog(self, title="Thêm câu")
+
+        puzzle_set = self._service.get_set(set_id)
+        suggested_row = self._suggest_next_vertical_row_1based(puzzle_set)
+        dlg = QuestionDialog(
+            self,
+            title="Thêm câu",
+            vertical_row_1based=suggested_row,
+            vertical_row_max=max(1, len(puzzle_set.questions) + 1),
+        )
         if dlg.exec() != dlg.DialogCode.Accepted:
             return
         r = dlg.result_value()
-        self._service.add_question(
-            set_id,
-            r.clue,
-            r.answer_plain,
-            r.answer_display,
-            r.vertical_row_1based,
-            r.vertical_letter_index_1based,
-        )
+        try:
+            self._service.add_question(
+                set_id,
+                r.clue,
+                r.answer_plain,
+                r.answer_display,
+                r.vertical_row_1based,
+                r.vertical_letter_index_1based,
+            )
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "Dữ liệu không hợp lệ", str(exc))
+            return
         self._on_set_selected()
 
     def _edit_question(self) -> None:
@@ -264,19 +403,24 @@ class ManageWindow(QWidget):
             answer_display=q.answer_display,
             vertical_row_1based=q.vertical_row_1based,
             vertical_letter_index_1based=q.vertical_letter_index_1based,
+            vertical_row_max=max(1, len(s.questions)),
         )
         if dlg.exec() != dlg.DialogCode.Accepted:
             return
         r = dlg.result_value()
-        self._service.update_question(
-            set_id,
-            qid,
-            r.clue,
-            r.answer_plain,
-            r.answer_display,
-            r.vertical_row_1based,
-            r.vertical_letter_index_1based,
-        )
+        try:
+            self._service.update_question(
+                set_id,
+                qid,
+                r.clue,
+                r.answer_plain,
+                r.answer_display,
+                r.vertical_row_1based,
+                r.vertical_letter_index_1based,
+            )
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(self, "Dữ liệu không hợp lệ", str(exc))
+            return
         self._on_set_selected()
 
     def _delete_question(self) -> None:

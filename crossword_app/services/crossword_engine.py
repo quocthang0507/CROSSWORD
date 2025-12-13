@@ -108,10 +108,11 @@ def get_row_question_number(puzzle_set: PuzzleSet, question: Question) -> int:
 
 
 def get_horizontal_display_letters(question: Question) -> list[str]:
-    """Return list of display letters for a solved horizontal word."""
-    display_grid = display_to_grid_text(question.answer_display)
-    if display_grid:
-        return list(display_grid)
+    """Return list of letters to fill into the crossword grid.
+
+    Important: Grid letters always come from `answer_plain`.
+    `answer_display` is reserved for showing the answer text elsewhere.
+    """
     return list(normalize_plain_answer(question.answer_plain))
 
 

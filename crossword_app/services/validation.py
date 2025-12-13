@@ -4,10 +4,11 @@ from dataclasses import dataclass, field
 
 from crossword_app.models.entities import DataDocument, PuzzleSet, Question
 from crossword_app.services.text_utils import (
+    has_disallowed_chars_in_clue,
+    has_disallowed_chars_in_display_answer,
     is_valid_plain_word,
     normalize_display_answer,
     normalize_plain_answer,
-    strip_diacritics,
     display_to_grid_text,
 )
 
@@ -44,6 +45,33 @@ def validate_document(doc: DataDocument) -> ValidationReport:
         report.add_error("Field 'sets' must be a list.")
         return report
 
+    # Duplicate set IDs
+    set_ids: list[str] = [str(s.id or "") for s in doc.sets]
+    seen: set[str] = set()
+    dup_set_ids: set[str] = set()
+    for sid in set_ids:
+        if not sid:
+            continue
+        if sid in seen:
+            dup_set_ids.add(sid)
+        seen.add(sid)
+    for sid in sorted(dup_set_ids):
+        report.add_error(f"Duplicate set id='{sid}'.")
+
+    # Duplicate question IDs across all sets (helps debugging cross-set copy/paste)
+    q_seen: set[str] = set()
+    q_dups: set[str] = set()
+    for puzzle_set in doc.sets:
+        for q in getattr(puzzle_set, "questions", []) or []:
+            qid = str(getattr(q, "id", "") or "")
+            if not qid:
+                continue
+            if qid in q_seen:
+                q_dups.add(qid)
+            q_seen.add(qid)
+    for qid in sorted(q_dups):
+        report.add_error(f"Duplicate question id='{qid}' across sets.")
+
     for s_index, puzzle_set in enumerate(doc.sets, start=1):
         _validate_set(puzzle_set, s_index, report)
 
@@ -64,6 +92,19 @@ def _validate_set(puzzle_set: PuzzleSet, s_index: int, report: ValidationReport)
 
     used_rows: set[int] = set()
     question_count = len(puzzle_set.questions)
+
+    # Duplicate question IDs within the set
+    q_ids: list[str] = [str(q.id or "") for q in puzzle_set.questions]
+    q_seen: set[str] = set()
+    q_dups: set[str] = set()
+    for qid in q_ids:
+        if not qid:
+            continue
+        if qid in q_seen:
+            q_dups.add(qid)
+        q_seen.add(qid)
+    for qid in sorted(q_dups):
+        report.add_error(f"Set '{puzzle_set.name}': duplicate question id='{qid}'.")
 
     for q_index, q in enumerate(puzzle_set.questions, start=1):
         _validate_question(puzzle_set, q, q_index, question_count, used_rows, report)
@@ -93,6 +134,8 @@ def _validate_question(
 
     if not q.clue.strip():
         report.add_error(f"{prefix} missing/empty 'clue'.")
+    elif has_disallowed_chars_in_clue(q.clue):
+        report.add_error(f"{prefix} clue contains disallowed special characters.")
 
     plain = normalize_plain_answer(q.answer_plain)
     display = normalize_display_answer(q.answer_display)
@@ -106,15 +149,10 @@ def _validate_question(
 
     if not display:
         report.add_error(f"{prefix} missing/empty 'answer_display'.")
+    elif has_disallowed_chars_in_display_answer(display):
+        report.add_error(f"{prefix} answer_display contains disallowed special characters.")
 
-    # Best-effort: ensure display letters match plain letters when stripping diacritics.
     if plain and display:
-        display_stripped = normalize_plain_answer(strip_diacritics(display_to_grid_text(display)))
-        if display_stripped != plain:
-            report.add_warning(
-                f"{prefix} answer_display doesn't match answer_plain after stripping diacritics."
-            )
-
         # Length check (heuristic): helps grid rendering (ignore spaces).
         display_grid = display_to_grid_text(display)
         if len(display_grid) != len(plain):

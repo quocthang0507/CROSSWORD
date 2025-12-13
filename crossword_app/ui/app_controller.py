@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QApplication
 
 from crossword_app.repository.json_repo import ensure_sample_data
 from crossword_app.services.puzzle_service import PuzzleService
+from crossword_app.services.app_settings import AppSettings, load_settings, save_settings
 from crossword_app.ui.manage_window import ManageWindow
 from crossword_app.ui.mode_selector import ModeSelectorWindow
 from crossword_app.ui.play_window import PlayWindow
@@ -24,7 +25,9 @@ class AppController(QObject):
         self._app = app
         self._data_file = data_file
         self._service = PuzzleService(data_file)
-        self._theme = ThemeManager(is_dark=False)
+        self._settings_path = data_file.parent / "settings.json"
+        self._settings: AppSettings = load_settings(self._settings_path)
+        self._theme = ThemeManager(is_dark=False, base_font_pt=self._settings.base_font_pt)
 
         self._mode: ModeSelectorWindow | None = None
         self._manage: ManageWindow | None = None
@@ -32,6 +35,9 @@ class AppController(QObject):
 
     def start(self) -> None:
         """Load data and show the mode selector window."""
+        # Reload settings in case file changed externally.
+        self._settings = load_settings(self._settings_path)
+        self._theme.base_font_pt = self._settings.base_font_pt
         self._theme.apply(self._app)
         ensure_sample_data(self._data_file)
         _, report = self._service.load()
@@ -51,7 +57,12 @@ class AppController(QObject):
         """Open Manage window."""
         if not self._mode:
             return
-        win = ManageWindow(self._service, on_toggle_theme=self._toggle_theme)
+        win = ManageWindow(
+            self._service,
+            settings=self._settings,
+            on_toggle_theme=self._toggle_theme,
+            on_update_settings=self._update_settings,
+        )
         self._manage = win
         win.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         win.destroyed.connect(lambda: self._on_child_closed("manage"))
@@ -62,7 +73,12 @@ class AppController(QObject):
         """Open Play window."""
         if not self._mode:
             return
-        win = PlayWindow(self._service, on_toggle_theme=self._toggle_theme)
+        win = PlayWindow(
+            self._service,
+            settings=self._settings,
+            on_toggle_theme=self._toggle_theme,
+            on_update_settings=self._update_settings,
+        )
         self._play = win
         win.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         win.destroyed.connect(lambda: self._on_child_closed("play"))
@@ -87,6 +103,22 @@ class AppController(QObject):
             self._manage.refresh_theme()
         if self._play:
             self._play.refresh_theme()
+
+    def _update_settings(self, settings: AppSettings) -> None:
+        """Persist settings and refresh running UI."""
+        self._settings = settings
+        save_settings(self._settings_path, settings)
+
+        # Apply base font size globally.
+        self._theme.base_font_pt = settings.base_font_pt
+        self._theme.apply(self._app)
+
+        if self._mode:
+            self._mode.refresh_theme()
+        if self._manage:
+            self._manage.apply_settings(settings)
+        if self._play:
+            self._play.apply_settings(settings)
 
     def _show_report_if_needed(self, report) -> None:
         """Show validation results if the JSON structure has anomalies."""

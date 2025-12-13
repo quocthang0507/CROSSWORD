@@ -6,8 +6,13 @@ from pathlib import Path
 from crossword_app.models.entities import DataDocument, PuzzleSet, Question
 from crossword_app.repository.json_repo import JsonPuzzleSetRepository
 from crossword_app.services.ids import new_id
-from crossword_app.services.text_utils import normalize_display_pretty, normalize_plain_answer
-from crossword_app.services.validation import ValidationReport
+from crossword_app.services.text_utils import (
+    has_disallowed_chars_in_clue,
+    has_disallowed_chars_in_display_answer,
+    normalize_display_pretty,
+    normalize_plain_answer,
+)
+from crossword_app.services.validation import ValidationReport, validate_document
 
 
 class PuzzleService:
@@ -39,6 +44,12 @@ class PuzzleService:
     def save(self) -> None:
         """Save current document."""
         doc = self.get_document()
+
+        report = validate_document(doc)
+        self._last_report = report
+        if report.errors:
+            raise ValueError("Không thể lưu vì dữ liệu không hợp lệ:\n- " + "\n- ".join(report.errors))
+
         self._repo.save(doc)
 
     def list_sets(self) -> list[PuzzleSet]:
@@ -81,11 +92,19 @@ class PuzzleService:
     ) -> Question:
         """Add a question into a set."""
         s = self.get_set(set_id)
+
+        clue_clean = " ".join((clue or "").split())
+        display_clean = normalize_display_pretty(answer_display)
+        if clue_clean and has_disallowed_chars_in_clue(clue_clean):
+            raise ValueError("Câu hỏi chứa ký tự đặc biệt không được phép.")
+        if display_clean and has_disallowed_chars_in_display_answer(display_clean):
+            raise ValueError("Hiển thị (có dấu) chứa ký tự đặc biệt không được phép.")
+
         q = Question(
             id=new_id("q"),
-            clue=clue.strip(),
+            clue=clue_clean,
             answer_plain=normalize_plain_answer(answer_plain),
-            answer_display=normalize_display_pretty(answer_display),
+            answer_display=display_clean,
             vertical_row_1based=int(vertical_row_1based),
             vertical_letter_index_1based=int(vertical_letter_index_1based),
         )
@@ -104,13 +123,21 @@ class PuzzleService:
     ) -> None:
         """Update a question in a set."""
         s = self.get_set(set_id)
+
+        clue_clean = " ".join((clue or "").split())
+        display_clean = normalize_display_pretty(answer_display)
+        if clue_clean and has_disallowed_chars_in_clue(clue_clean):
+            raise ValueError("Câu hỏi chứa ký tự đặc biệt không được phép.")
+        if display_clean and has_disallowed_chars_in_display_answer(display_clean):
+            raise ValueError("Hiển thị (có dấu) chứa ký tự đặc biệt không được phép.")
+
         for idx, q in enumerate(s.questions):
             if q.id == question_id:
                 s.questions[idx] = replace(
                     q,
-                    clue=clue.strip(),
+                    clue=clue_clean,
                     answer_plain=normalize_plain_answer(answer_plain),
-                    answer_display=normalize_display_pretty(answer_display),
+                    answer_display=display_clean,
                     vertical_row_1based=int(vertical_row_1based),
                     vertical_letter_index_1based=int(vertical_letter_index_1based),
                 )

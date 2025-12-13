@@ -6,8 +6,7 @@ from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication
 
 
-_BASE_QSS = """
-QWidget { font-size: 11pt; }
+_BASE_QSS_REST = """
 
 QLabel#Title {
     font-size: 20pt;
@@ -144,6 +143,12 @@ QHeaderView::section {
 """
 
 
+def _build_base_qss(*, base_font_pt: int) -> str:
+    base_font_pt = int(base_font_pt)
+    base_font_pt = max(8, min(24, base_font_pt))
+    return "\n".join([f"QWidget {{ font-size: {base_font_pt}pt; }}", _BASE_QSS_REST.lstrip("\n")])
+
+
 def apply_light_theme(app: QApplication) -> None:
     """Apply a pleasant light theme using Fusion style + palette + a small stylesheet."""
     app.setStyle("Fusion")
@@ -183,7 +188,8 @@ def apply_light_theme(app: QApplication) -> None:
 
     app.setPalette(palette)
 
-    app.setStyleSheet(_BASE_QSS)
+    base_font_pt = int(getattr(app, "_crossword_base_font_pt", 11))
+    app.setStyleSheet(_build_base_qss(base_font_pt=base_font_pt))
 
 
 def apply_dark_theme(app: QApplication) -> None:
@@ -223,7 +229,8 @@ def apply_dark_theme(app: QApplication) -> None:
 
     app.setPalette(palette)
 
-    app.setStyleSheet(_BASE_QSS)
+    base_font_pt = int(getattr(app, "_crossword_base_font_pt", 11))
+    app.setStyleSheet(_build_base_qss(base_font_pt=base_font_pt))
 
 
 @dataclass
@@ -231,9 +238,12 @@ class ThemeManager:
     """Runtime theme toggle (light/dark)."""
 
     is_dark: bool = False
+    base_font_pt: int = 11
 
     def apply(self, app: QApplication) -> None:
         """Apply current theme to the QApplication."""
+        # Stash on app so apply_light_theme/apply_dark_theme can stay stateless.
+        setattr(app, "_crossword_base_font_pt", int(self.base_font_pt))
         if self.is_dark:
             apply_dark_theme(app)
         else:

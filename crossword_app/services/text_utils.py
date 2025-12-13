@@ -7,6 +7,59 @@ import unicodedata
 _ASCII_WORD_RE = re.compile(r"^[A-Z]+$")
 
 
+def _is_allowed_clue_char(ch: str) -> bool:
+    """Return True if character is allowed in clue text.
+
+    Allowed:
+    - Letters (including Vietnamese diacritics), numbers
+    - Whitespace
+    - A small set of common punctuation used in Vietnamese clues
+    """
+    if not ch:
+        return False
+
+    if ch.isspace():
+        return True
+
+    cat = unicodedata.category(ch)
+    if cat.startswith("L") or cat.startswith("N"):
+        return True
+
+    # Common punctuation used in clues.
+    if ch in ".,:;?!()[]{}\"'/-+":
+        return True
+    if ch in "–—…":
+        return True
+
+    return False
+
+
+def _is_allowed_display_answer_char(ch: str) -> bool:
+    """Return True if character is allowed in answer_display.
+
+    answer_display is meant for showing Vietnamese words/phrases.
+    Allowed: letters + whitespace.
+    """
+    if not ch:
+        return False
+    if ch.isspace():
+        return True
+    cat = unicodedata.category(ch)
+    return cat.startswith("L")
+
+
+def has_disallowed_chars_in_clue(text: str) -> bool:
+    """Return True if clue contains disallowed/special characters."""
+    raw = text or ""
+    return any(not _is_allowed_clue_char(ch) for ch in raw)
+
+
+def has_disallowed_chars_in_display_answer(text: str) -> bool:
+    """Return True if answer_display contains disallowed/special characters."""
+    raw = text or ""
+    return any(not _is_allowed_display_answer_char(ch) for ch in raw)
+
+
 def normalize_plain_answer(text: str) -> str:
     """Normalize a plain (no-diacritics) answer for comparison."""
     return "".join((text or "").strip().upper().split())
