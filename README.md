@@ -36,8 +36,8 @@ Lưu ý: app có bước validate khi đọc và khi lưu để chặn ký tự 
 
 ### Cách chơi
 - Chọn **Bộ đề**.
-- Bấm số thứ tự ở cột trái để chọn câu.
-- Nhập đáp án vào ô (không dấu) rồi bấm **Trả lời** (hoặc nhấn Enter).
+- Bấm số thứ tự ở cột trái để chọn câu (câu đã giải xong vẫn bấm lại được để xem câu hỏi và đáp án hiển thị).
+- Nhập đáp án vào ô (**không dấu hoặc có dấu** đều được tự chuẩn hóa) rồi bấm **Trả lời** hoặc nhấn `Enter`.
 - Khi trả lời đúng, hàng ngang sẽ hiện đáp án (có dấu). Cột dọc “Ô chữ bí mật” cũng được mở dần.
 
 ### Gợi ý theo ô & Đoán từ khóa
@@ -75,5 +75,20 @@ Lưu ý: app có bước validate khi đọc và khi lưu để chặn ký tự 
 
 ## Giao diện
 
-- Có nút **Sáng/Tối** để đổi theme.
+- Có nút **Sáng/Tối** để đổi theme; trạng thái theme (`is_dark`) và âm thanh (`sound_enabled`) được lưu tự động trong `settings.json`.
+- Áp dụng bảng màu tương phản chuẩn WCAG AA (≥ 4.5:1), thông báo trạng thái theo ngữ nghĩa (thành công, lỗi, cảnh báo, gợi ý), focus ring rõ ràng khi điều hướng bàn phím, và thông báo hướng dẫn khi chưa có bộ đề.
 - UI tự co giãn theo kích thước cửa sổ; grid nằm trong vùng scroll khi nội dung lớn.
+
+## Kiểm thử (Testing)
+
+```bash
+python -m py_compile main.py crossword_app/*.py crossword_app/**/*.py tests/*.py
+python -m unittest discover -s tests -v
+```
+
+## Đóng gói & Phát hành (Release)
+
+- Khi đẩy tag có tiền tố `v*` (ví dụ `v1.1.0`), workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) tự động chạy bộ test kiểm tra, sau đó build bản phát hành bằng PyInstaller cho **Windows**, **Linux**, và **macOS (.app)** rồi tạo GitHub Release.
+- Pull request và push lên `main` được kiểm tra tự động qua [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (compile, unit test, và smoke test PyQt6 headless).
+
+Xem chi tiết lịch sử thay đổi tại [CHANGELOG.md](CHANGELOG.md).
