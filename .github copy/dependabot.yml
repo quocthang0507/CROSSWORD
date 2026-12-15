@@ -1,0 +1,136 @@
+# Tự động cập nhật phụ thuộc hàng tuần, gom nhóm để giảm PR rác (Task 8.10 / A10).
+# Mỗi hệ sinh thái tối đa 2 PR: một PR gom minor/patch (thường xanh, gộp ngay) và một PR gom mọi bản major
+# (nâng theo cặp như eslint + @eslint/js, vitest + @vitest/coverage-v8 — xử lý thủ công khi cần).
+# Phiên bản đã chốt (Python 3.12 — ADR-002; React 18 + Tailwind v3.4 — ADR-006; TypeScript 5 — AGENTS.md §3) được bỏ qua:
+# muốn nâng thì viết ADR mới thay thế rồi gỡ dòng ignore tương ứng.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/src/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "02:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    open-pull-requests-limit: 5
+    groups:
+      backend-python:
+        patterns: ["*"]
+
+  - package-ecosystem: "pip"
+    directory: "/src/ai_copilot"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "02:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    open-pull-requests-limit: 5
+    groups:
+      copilot-python:
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/src/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "02:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    open-pull-requests-limit: 5
+    groups:
+      frontend-npm:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      frontend-npm-major:
+        patterns: ["*"]
+        update-types: ["major"]
+    ignore:
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
+      # TypeScript 5 chốt ở AGENTS.md §3; TS 7 chưa được typescript-eslint hỗ trợ (npm ci lỗi ERESOLVE — PR #15).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "npm"
+    directory: "/src/widget"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "02:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+    groups:
+      widget-npm:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      widget-npm-major:
+        patterns: ["*"]
+        update-types: ["major"]
+
+  - package-ecosystem: "docker"
+    directories:
+      - "/src/backend"
+      - "/src/ai_copilot"
+      - "/docker/nginx"
+      - "/docker/backup"
+      - "/docker/postgres"
+      - "/docker/redis"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "02:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    open-pull-requests-limit: 5
+    groups:
+      docker-base-images:
+        patterns: ["*"]
+    ignore:
+      # Python 3.12 chốt trong ADR-002 (onnxruntime/torch chưa có bản cho Python mới hơn trong ảnh).
+      - dependency-name: "python"
+        versions: [">=3.13"]
+      # Ảnh backup chạy pg_dump/psql cùng bản chính với CSDL (PostgreSQL 16 — AGENTS.md §3); pg_dump 17+ sinh lệnh
+      # SET mà PostgreSQL 16 không hiểu khi khôi phục (PR #24). Nâng bản chính = nâng cả CSDL, cần ADR + migration.
+      - dependency-name: "postgres"
+        versions: [">=17"]
+      # Redis 7 chốt ở AGENTS.md §3 (docker/redis/Dockerfile). pgvector: Dependabot giữ nguyên đuôi tag `-pg16`.
+      - dependency-name: "redis"
+        versions: [">=8"]
+
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "02:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    open-pull-requests-limit: 5
+    groups:
+      docker-compose-images:
+        patterns: ["*"]
+    ignore:
+      # Redis 7 chốt ở AGENTS.md §3 (Redis 8 đổi giấy phép sang RSALv2/SSPLv1/AGPLv3 — PR #23); muốn nâng thì viết ADR.
+      - dependency-name: "redis"
+        versions: [">=8"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "02:00"
+      timezone: "Asia/Ho_Chi_Minh"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]

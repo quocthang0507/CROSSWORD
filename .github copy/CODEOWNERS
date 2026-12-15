@@ -1,0 +1,13 @@
+# Task 12.9 (E9): bộ skill, agent và hook mà công cụ AI tự nạp/chạy ở mỗi phiên — mọi thay đổi phải được chủ dự án
+# xem diff thủ công. Có hiệu lực khi nhánh main bật "Require review from Code Owners" (Settings → Branches).
+/skills/                         @quocthang0507
+/agents/                         @quocthang0507
+/.claude/                        @quocthang0507
+/.gemini/                        @quocthang0507
+/.agents/                        @quocthang0507
+/.agent/                         @quocthang0507
+/.opencode/                      @quocthang0507
+/ai-tooling.lock                 @quocthang0507
+/scripts/dev/ai_tooling_lock.py  @quocthang0507
+/scripts/dev/impeccable-hook.sh  @quocthang0507
+/.github/CODEOWNERS              @quocthang0507

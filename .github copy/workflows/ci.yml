@@ -1,0 +1,302 @@
+name: CI
+
+# Tiết kiệm phút GitHub Actions (12/2026): CI đầy đủ chỉ chạy khi đẩy tag phát hành v* hoặc bấm chạy tay
+# (Actions > CI > Run workflow). Đẩy lên main và PR không tự chạy CI.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Lượt chạy tag không bị hủy; lượt chạy tay trên nhánh thì hủy lượt cũ khi có lượt mới.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend Lint, Typecheck & Tests (Unit + Integration + RBAC/Migration/Injection)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # Dịch vụ job chỉ nhận ảnh có sẵn: dùng đúng ảnh gốc mà docker/postgres/Dockerfile ghim.
+        image: pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f
+        env:
+          POSTGRES_DB: test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test_ci_password
+        options: >-
+          --health-cmd="pg_isready -U test -d test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+        ports:
+          - 5432:5432
+      redis:
+        image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        options: >-
+          --health-cmd="redis-cli ping | grep -q PONG"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        working-directory: src/backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Ruff check & format + Mypy strict
+        working-directory: src/backend
+        run: |
+          ruff check .
+          ruff format --check .
+          mypy app
+      - name: Backend unit tests + contract validation
+        working-directory: src/backend
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+        run: pytest -q -p no:cacheprovider --cov=app --cov-report=lcov
+      - name: Alembic upgrade -> downgrade -> upgrade & integration tests (C13/C14/C15)
+        working-directory: src/backend
+        env:
+          REPO_ROOT: ${{ github.workspace }}
+          TEST_DATABASE_URL: postgresql+asyncpg://test:test_ci_password@127.0.0.1:5432/test
+          TEST_REDIS_URL: redis://127.0.0.1:6379/15
+        run: |
+          DATABASE_URL="$TEST_DATABASE_URL" alembic upgrade head
+          DATABASE_URL="$TEST_DATABASE_URL" alembic downgrade base
+          DATABASE_URL="$TEST_DATABASE_URL" alembic upgrade head
+          pytest -q -p no:cacheprovider -m integration
+
+  ai-copilot:
+    name: AI Copilot Lint, Typecheck & Tests (Unit + Injection)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Install ai_copilot dependencies
+        working-directory: src/ai_copilot
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Ruff + Mypy + Pytest
+        working-directory: src/ai_copilot
+        run: |
+          ruff check .
+          ruff format --check .
+          mypy app
+          pytest -q -p no:cacheprovider
+          pytest -q -p no:cacheprovider -m injection
+
+  frontend-and-widget:
+    name: Frontend & Widget Lint, Typecheck, Coverage, Size & MV3
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            src/frontend/package-lock.json
+            src/widget/package-lock.json
+      - name: Frontend gate
+        working-directory: src/frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm run test:coverage
+          npm run build
+          npm audit --omit=dev --audit-level=high
+      - name: Widget & Extension gate
+        working-directory: src/widget
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm run test:coverage
+          npm run build
+          npx size-limit
+          npm run check:extension
+          npm audit --omit=dev --audit-level=high
+
+  security-and-floor:
+    name: Floor Guard, Gitleaks, Semgrep, OSV, Trivy & SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "22"
+      - name: Quality Floor Guard
+        run: node scripts/floor-guard.mjs --base origin/main
+      # Task 12.9: bộ skill/agent/hook của công cụ AI phải khớp ai-tooling.lock (đổi phải qua review + CODEOWNERS).
+      - name: AI tooling lock (skills, agents, hooks)
+        run: python3 scripts/dev/ai_tooling_lock.py check
+      # Build 4 ảnh (ai-copilot có torch) rồi Trivy tải CSDL lỗ hổng làm runner hết đĩa ("no space left on device").
+      # Gỡ bộ công cụ cài sẵn không dùng tới (.NET, Android, GHC, CodeQL); không dùng action ngoài.
+      - name: Free runner disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Validate Docker Compose configurations & builds
+        run: |
+          cp .env.example /tmp/ci.env
+          cat >> /tmp/ci.env <<'EOF'
+          POSTGRES_PASSWORD=ci_only_pg_owner_12345
+          APP_DB_PASSWORD=ci_only_app_pw_12345
+          COPILOT_DB_PASSWORD=ci_only_cop_pw_12345
+          BACKUP_DB_PASSWORD=ci_only_bak_pw_12345
+          REDIS_PASSWORD=ci_only_redis
+          DATABASE_URL=postgresql+asyncpg://dlu_chatbot:ci_only_pg_owner_12345@postgres:5432/dlu_chatbot
+          REDIS_URL=redis://:ci_only_redis@redis:6379/0
+          MASTER_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000
+          GRAFANA_ADMIN_PASSWORD=ci_only_grafana
+          CLOUDFLARE_TUNNEL_TOKEN=ci_only_tunnel_token
+          EOF
+          export APP_ENV_FILE=/tmp/ci.env
+          docker compose --env-file "$APP_ENV_FILE" -f docker-compose.yml config -q
+          docker compose --env-file "$APP_ENV_FILE" -f docker-compose.yml -f docker-compose.cpu.yml config -q
+          docker compose --env-file "$APP_ENV_FILE" -f docker-compose.yml -f docker-compose.gpu.yml config -q
+          docker compose --env-file "$APP_ENV_FILE" -f docker-compose.yml -f docker-compose.monitoring.yml config -q
+          docker compose --env-file "$APP_ENV_FILE" -f docker-compose.yml -f docker-compose.tunnel.yml config -q
+          docker compose --env-file "$APP_ENV_FILE" build migrate backup nginx postgres redis
+          # Ảnh AI Copilot (hồ sơ CPU) cũng phải build được và là nguồn phụ thuộc Python cho bước OSV/Trivy.
+          docker compose --env-file "$APP_ENV_FILE" -f docker-compose.yml -f docker-compose.cpu.yml build ai-copilot
+          rm -f /tmp/ci.env
+          # Bộ nhớ đệm build không cần cho các bước quét sau (ảnh đã gắn tag vẫn giữ nguyên).
+          docker builder prune -af
+          df -h /
+      - name: Gitleaks secret scan
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/repo" \
+            zricethezav/gitleaks:v8.27.2@sha256:ebfeb6fd4f2c37fa371d3731ebfa662fdf80f93cd37d3b4771bb82263edff8d0 \
+            dir /repo --config /repo/.gitleaks.toml --redact --no-banner
+      - name: Semgrep SAST gate
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/src" \
+            semgrep/semgrep:1.124.0@sha256:14e073f6417e5d2d0797aa13f26d569270b86fac9d52052d2358c985f1a4e9f0 \
+            semgrep scan --config p/default --config p/python --config p/typescript \
+            --strict --json -o /src/semgrep-results.json /src/src /src/docker /src/docker-compose.yml
+          node scripts/quality-gate.mjs semgrep semgrep-results.json
+      - name: OSV dependency scan
+        run: |
+          mkdir -p /tmp/osv-scan/frontend /tmp/osv-scan/widget
+          # Quét đúng gói đang chạy thật trong ảnh runtime vừa build (bỏ hậu tố +cpu để tra được trên PyPI).
+          docker run --rm --entrypoint pip dlu-chatbot/backend:dev freeze --exclude-editable > /tmp/osv-scan/requirements.txt
+          docker run --rm --entrypoint pip dlu-chatbot/ai-copilot:dev freeze --exclude-editable > /tmp/osv-scan/requirements-copilot.txt
+          sed -i -E 's/\+(cpu|cu[0-9]+)$//' /tmp/osv-scan/requirements.txt /tmp/osv-scan/requirements-copilot.txt
+          test -s /tmp/osv-scan/requirements.txt && test -s /tmp/osv-scan/requirements-copilot.txt
+          cp src/frontend/package-lock.json /tmp/osv-scan/frontend/package-lock.json
+          cp src/widget/package-lock.json /tmp/osv-scan/widget/package-lock.json
+          cp .osv-scanner.toml /tmp/osv-scan/osv-scanner.toml
+          docker run --rm -v /tmp/osv-scan:/src:ro \
+            ghcr.io/google/osv-scanner:v2.0.3@sha256:3c56279b527c0a79b0b06c207efea1145ad8062e6c7d1358ccb10034430fcd00 \
+            scan source --config /src/osv-scanner.toml -r /src
+      # Task 12.7 / E7: quét ảnh Docker bằng Trivy (chặn mức HIGH/CRITICAL đã có bản vá như C9) và xuất SBOM CycloneDX.
+      - name: Trivy vulnerability scan (backend)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/backend:dev
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+      - name: Trivy vulnerability scan (ai-copilot)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/ai-copilot:dev
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+      - name: Trivy vulnerability scan (nginx)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/nginx:dev
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+      - name: Trivy vulnerability scan (backup)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/backup:dev
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+      - name: Trivy vulnerability scan (postgres)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/postgres:dev
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+      - name: Trivy vulnerability scan (redis)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/redis:dev
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+      - name: Generate CycloneDX SBOMs for built images
+        run: mkdir -p sbom
+      - name: SBOM (backend)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/backend:dev
+          format: cyclonedx
+          output: sbom/backend.cdx.json
+      - name: SBOM (ai-copilot)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/ai-copilot:dev
+          format: cyclonedx
+          output: sbom/ai-copilot.cdx.json
+      - name: SBOM (nginx)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/nginx:dev
+          format: cyclonedx
+          output: sbom/nginx.cdx.json
+      - name: SBOM (backup)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/backup:dev
+          format: cyclonedx
+          output: sbom/backup.cdx.json
+      - name: SBOM (postgres)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/postgres:dev
+          format: cyclonedx
+          output: sbom/postgres.cdx.json
+      - name: SBOM (redis)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: dlu-chatbot/redis:dev
+          format: cyclonedx
+          output: sbom/redis.cdx.json
+      - name: Upload CycloneDX SBOM artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx-${{ github.run_number }}
+          retention-days: 90
+          path: sbom/*.cdx.json

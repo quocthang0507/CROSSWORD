@@ -1,0 +1,119 @@
+name: Weekly Quality & Trend Check (Task 11.3)
+
+on:
+  # Tạm tắt lịch tuần (12/2026) để tiết kiệm phút Actions; muốn bật lại, bỏ dấu # ở 3 dòng dưới.
+  # schedule:
+  #   # 02:00 sáng Thứ Hai giờ Việt Nam (UTC+7) mỗi tuần
+  #   - cron: "0 19 * * 0"
+  workflow_dispatch:
+    inputs:
+      run_capacity:
+        description: "Chạy kiểm thử năng lực rút gọn (100,250 CCU)"
+        type: boolean
+        default: true
+      run_e2e:
+        description: "Chạy E2E Playwright + axe-core"
+        type: boolean
+        default: true
+      fail_on_regression:
+        description: "Trả lỗi workflow khi Recall@5/MRR giảm hoặc p95 tăng > 20%"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  weekly-quality:
+    name: E2E, Model Benchmark, Short Capacity & Quality Trend
+    # Mặc định dùng ubuntu-latest; khi Trường cấp máy CI tự vận hành có sẵn ./models/, đặt biến repo WEEKLY_RUNNER=self-hosted.
+    runs-on: ${{ vars.WEEKLY_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+
+      - name: Restore cached ./models/ (ONNX int8)
+        id: models-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: models
+          key: dlu-models-onnx-${{ hashFiles('models/registry.json') }}
+
+      - name: Prepare ONNX int8 models if cache missed
+        if: steps.models-cache.outputs.cache-hit != 'true'
+        run: bash scripts/03_download_models.sh
+
+      - name: Install backend dependencies for benchmarks
+        working-directory: src/backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" onnxruntime tokenizers
+
+      - name: Run Semantic & RAGAS benchmark (Task 7.1)
+        env:
+          MODELS_DIR: ${{ github.workspace }}/models
+        run: python3 scripts/run_benchmarks.py --models-dir "$MODELS_DIR" --out-dir docs/reports
+
+      - name: Run Large-Scale 10k/50k Q&A Index Benchmark (Task 11.4)
+        run: python3 scripts/dev/benchmark_large_index.py
+
+      - name: Run Shortened Capacity Load Test (100 & 250 CCU)
+        if: ${{ inputs.run_capacity != false }}
+        env:
+          CAPACITY_LEVELS: "100,250"
+          CAPACITY_HOLD_SECONDS: "20"
+        run: bash scripts/dev/run_load_test.sh --capacity
+
+      - name: Run Full Playwright + axe-core E2E Suite
+        if: ${{ inputs.run_e2e != false }}
+        env:
+          SYNCFUSION_LICENSE_KEY: ${{ secrets.SYNCFUSION_LICENSE_KEY }}
+        run: bash scripts/dev/e2e.sh
+
+      - name: Record Quality Trend & Detect Regressions (Recall@5, MRR, p95 +20%)
+        id: trend
+        continue-on-error: true
+        run: |
+          python3 scripts/dev/quality_trend.py \
+            --record \
+            ${{ inputs.fail_on_regression != false && '--fail-on-regression' || '' }} \
+            --host "github-actions (${{ runner.os }}/${{ runner.arch }})"
+
+      - name: Upload Weekly Quality Reports & Trend History
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weekly-quality-reports-${{ github.run_number }}
+          retention-days: 90
+          path: |
+            docs/reports/trends/
+            docs/reports/benchmark_results.*
+            docs/reports/capacity_test_report.*
+            docs/reports/large_scale_index_benchmark.*
+            docs/reports/e2e/SUMMARY.md
+
+      - name: Alert on Quality Regression (Open GitHub Issue)
+        if: steps.trend.outcome == 'failure'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('node:fs');
+            const summary = fs.existsSync('docs/reports/trends/SUMMARY.md')
+              ? fs.readFileSync('docs/reports/trends/SUMMARY.md', 'utf8')
+              : 'Không đọc được docs/reports/trends/SUMMARY.md';
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `[Weekly Quality Alert] Phát hiện suy giảm chất lượng — run #${context.runNumber}`,
+              body: `${summary}\n\nChi tiết chạy: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
+
+      - name: Fail job if regression detected
+        if: steps.trend.outcome == 'failure'
+        run: exit 1
