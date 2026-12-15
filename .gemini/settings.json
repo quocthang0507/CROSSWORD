@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": "^run_shell_command$",
+        "hooks": [
+          {
+            "name": "impeccable-session",
+            "type": "command",
+            "command": "sh \"$GEMINI_PROJECT_DIR/scripts/dev/impeccable-hook.sh\" .gemini hook",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "impeccable-completion",
+            "type": "command",
+            "command": "sh \"$GEMINI_PROJECT_DIR/scripts/dev/impeccable-hook.sh\" .gemini hook",
+            "timeout": 30000
+          }
+        ]
+      }
+    ]
+  }
+}
