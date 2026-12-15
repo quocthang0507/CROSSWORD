@@ -53,6 +53,10 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
+      - name: Run tests
+        run: |
+          python -m unittest discover -s tests -v
+
       - name: Build (PyInstaller) - Windows
         if: runner.os == 'Windows'
         shell: pwsh

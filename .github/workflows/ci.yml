@@ -1,0 +1,75 @@
+name: CI Quality Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    name: Quality & Smoke Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Linux Qt dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgl1 \
+            libegl1 \
+            libxkbcommon-x11-0 \
+            libxcb-cursor0 \
+            libglib2.0-0
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Bytecode compile check
+        run: |
+          python -m py_compile main.py $(find crossword_app tests -name '*.py')
+
+      - name: Run unit tests
+        run: |
+          python -m unittest discover -s tests -v
+
+      - name: Headless PyQt6 UI smoke check
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PyQt6.QtWidgets import QApplication
+          from crossword_app.services.app_settings import AppSettings
+          from crossword_app.services.puzzle_service import PuzzleService
+          from crossword_app.ui.manage_window import ManageWindow
+          from crossword_app.ui.mode_selector import ModeSelectorWindow
+          from crossword_app.ui.play_window import PlayWindow
+          from crossword_app.ui.presenter_window import PresenterWindow
+
+          app = QApplication([])
+          service = PuzzleService(Path("data/puzzles.json"))
+          service.load()
+          settings = AppSettings()
+
+          mode = ModeSelectorWindow(on_toggle_theme=lambda: None, on_about=lambda: None)
+          mode.set_summary(len(service.list_sets()), sum(len(s.questions) for s in service.list_sets()))
+          manage = ManageWindow(service, settings=settings, on_toggle_theme=lambda: None, on_update_settings=lambda _s: None)
+          play = PlayWindow(service, settings=settings, on_toggle_theme=lambda: None, on_update_settings=lambda _s: None)
+          presenter = PresenterWindow(settings=settings)
+
+          for w in (mode, manage, play, presenter):
+              w.close()
+          print("Headless PyQt6 smoke check passed.")
+          PY

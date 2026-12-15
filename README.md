@@ -40,18 +40,20 @@ Lưu ý: app có bước validate khi đọc và khi lưu để chặn ký tự 
 - Nhập đáp án vào ô (không dấu) rồi bấm **Trả lời** (hoặc nhấn Enter).
 - Khi trả lời đúng, hàng ngang sẽ hiện đáp án (có dấu). Cột dọc “Ô chữ bí mật” cũng được mở dần.
 
-### Gợi ý theo ô bất kỳ
-- Bấm **Gợi ý 1 ô** rồi click vào bất kỳ ô chữ nào trong grid để mở 1 ký tự.
+### Gợi ý theo ô & Đoán từ khóa
+- Bấm **Gợi ý 1 ô** rồi click vào ô chưa mở bất kỳ trong grid để mở 1 ký tự (bấm `Esc` hoặc bấm lại nút để hủy).
+- Bấm **Đoán từ khóa** ở mục **Ô chữ bí mật** để trả lời nhanh toàn bộ cột dọc.
+- Có nút **Âm thanh**, **Bàn phím**, **Chơi lại** ngay trên thanh công cụ.
 
 ### Bàn phím ảo
 - Bên phải có bàn phím QWERTY để nhập nhanh.
-- Có thể ẩn/hiện nhanh bằng phím tắt.
+- Có thể ẩn/hiện nhanh bằng nút **Bàn phím** hoặc phím tắt `Ctrl+K`.
 
 ### Phím tắt
 - `Enter`: Trả lời
-- `Esc`: Xóa nhanh nội dung đang nhập
+- `Esc`: Hủy chế độ gợi ý (nếu đang bật) hoặc xóa nhanh nội dung đang nhập
 - `Ctrl+K`: Ẩn/hiện bàn phím ảo
-- `↑/↓/←/→`: Chuyển câu trước / câu kế
+- `↑/↓/←/→`: Chuyển câu trước / câu kế (`←/→` hoạt động khi ô nhập trống hoặc không focus)
 - `Ctrl +` / `Ctrl -`: Phóng to / thu nhỏ (cả ô chữ và chữ)
 
 ### Trình chiếu (màn hình phụ)
@@ -66,8 +68,9 @@ Lưu ý: app có bước validate khi đọc và khi lưu để chặn ký tự 
 
 ## Chế độ “Quản lý câu hỏi”
 
-- Tạo/sửa/xóa **Bộ đề** và **Câu hỏi**.
-- Khi thêm câu hỏi, app có thể tự gợi ý `vertical_row` tiếp theo để nhập nhanh.
+- Tạo/sửa/xóa **Bộ đề** và **Câu hỏi**, có tìm kiếm nhanh câu hỏi và xem trước **Từ khóa hàng dọc**.
+- Tự động tạo đáp án không dấu từ hiển thị có dấu, xem trước chỉ số từng ký tự và kiểm tra hợp lệ ngay trong hộp thoại.
+- Có nút **Đánh số hàng dọc 1..N**, **Nhập JSON** / **Xuất JSON** bộ đề, và cảnh báo thay đổi chưa lưu khi đóng cửa sổ.
 - Có kiểm tra và highlight ngay các vấn đề liên quan `vertical_row` (trùng/thiếu/không hợp lệ) để tránh lỗi khi ghép cột dọc.
 
 ## Giao diện
