@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from crossword_app.models.entities import DataDocument, PuzzleSet, Question
 from crossword_app.repository.json_repo import JsonPuzzleSetRepository
@@ -159,3 +160,60 @@ class PuzzleService:
         if not (0 <= new_idx < len(s.questions)):
             return
         s.questions[idx], s.questions[new_idx] = s.questions[new_idx], s.questions[idx]
+
+    def renumber_vertical_rows(self, set_id: str) -> None:
+        """Assign vertical_row_1based = 1..N sequentially for all questions in the set."""
+        s = self.get_set(set_id)
+        for idx, q in enumerate(s.questions, start=1):
+            s.questions[idx - 1] = replace(q, vertical_row_1based=idx)
+
+    def export_set_to_dict(self, set_id: str) -> dict[str, Any]:
+        """Export a single puzzle set as a standalone DataDocument dict."""
+        s = self.get_set(set_id)
+        temp_doc = DataDocument(version=1, sets=[s])
+        return temp_doc.to_dict()
+
+    def import_set_from_dict(self, raw: dict[str, Any]) -> PuzzleSet:
+        """Import a puzzle set from a JSON dict, regenerating unique IDs and validating."""
+        if not isinstance(raw, dict):
+            raise ValueError("Dữ liệu JSON không hợp lệ (gốc phải là object).")
+
+        if "sets" in raw:
+            parsed_doc = DataDocument.from_dict(raw)
+            if not parsed_doc.sets:
+                raise ValueError("File JSON không chứa bộ đề nào.")
+            source_set = parsed_doc.sets[0]
+        else:
+            parsed_doc = DataDocument.from_dict({"version": 1, "sets": [raw]})
+            if not parsed_doc.sets:
+                raise ValueError("Không thể đọc bộ đề từ dữ liệu JSON.")
+            source_set = parsed_doc.sets[0]
+
+        new_questions: list[Question] = []
+        for q in source_set.questions:
+            clue_clean = " ".join((q.clue or "").split())
+            display_clean = normalize_display_pretty(q.answer_display)
+            new_questions.append(
+                Question(
+                    id=new_id("q"),
+                    clue=clue_clean,
+                    answer_plain=normalize_plain_answer(q.answer_plain),
+                    answer_display=display_clean,
+                    vertical_row_1based=int(q.vertical_row_1based),
+                    vertical_letter_index_1based=int(q.vertical_letter_index_1based),
+                )
+            )
+
+        imported = PuzzleSet(
+            id=new_id("set"),
+            name=(source_set.name or "").strip() or "Bộ đề nhập",
+            description=(source_set.description or "").strip(),
+            questions=new_questions,
+        )
+
+        report = validate_document(DataDocument(version=1, sets=[imported]))
+        if report.errors:
+            raise ValueError("Bộ đề nhập không hợp lệ:\n- " + "\n- ".join(report.errors))
+
+        self.get_document().sets.append(imported)
+        return imported

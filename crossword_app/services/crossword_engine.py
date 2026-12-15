@@ -21,15 +21,35 @@ class CrosswordLayout:
     # question_id -> row_index (0-based)
     question_row0_by_id: dict[str, int]
 
-    def vertical_answer_masked(self, revealed: set[str]) -> str:
-        """Return the vertical final answer, masking unrevealed letters with '_' ."""
+    def vertical_answer_masked(
+        self,
+        revealed: set[str] | frozenset[str],
+        hinted: dict[str, set[int]] | dict[str, frozenset[int]] | None = None,
+    ) -> str:
+        """Return the vertical final answer, masking unrevealed letters with '_'."""
         out: list[str] = []
         for row in range(self.rows):
             q = self.row_to_question.get(row)
             if not q:
                 out.append("_")
                 continue
-            if q.id not in revealed:
+            if q.id in revealed:
+                out.append(_get_vertical_display_char(q))
+                continue
+            if hinted is not None:
+                idx0 = int(q.vertical_letter_index_1based) - 1
+                if idx0 in hinted.get(q.id, ()):
+                    out.append(_get_vertical_display_char(q))
+                    continue
+            out.append("_")
+        return "".join(out)
+
+    def vertical_answer_full(self) -> str:
+        """Return the full unmasked vertical keyword ('_' for empty/missing rows)."""
+        out: list[str] = []
+        for row in range(self.rows):
+            q = self.row_to_question.get(row)
+            if not q:
                 out.append("_")
                 continue
             out.append(_get_vertical_display_char(q))

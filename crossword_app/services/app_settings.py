@@ -17,6 +17,8 @@ class AppSettings:
 
     presenter_keep_on_secondary: bool = True
     presenter_high_contrast: bool = False
+    is_dark: bool = False
+    sound_enabled: bool = True
 
 
 def load_settings(path: Path) -> AppSettings:
@@ -56,6 +58,8 @@ def load_settings(path: Path) -> AppSettings:
             grid_cell_gap_px=grid_cell_gap_px,
             presenter_keep_on_secondary=as_bool("presenter_keep_on_secondary", True),
             presenter_high_contrast=as_bool("presenter_high_contrast", False),
+            is_dark=as_bool("is_dark", False),
+            sound_enabled=as_bool("sound_enabled", True),
         )
     except Exception:  # noqa: BLE001
         return AppSettings()
@@ -69,5 +73,7 @@ def save_settings(path: Path, settings: AppSettings) -> None:
         "grid_cell_gap_px": int(settings.grid_cell_gap_px),
         "presenter_keep_on_secondary": bool(settings.presenter_keep_on_secondary),
         "presenter_high_contrast": bool(settings.presenter_high_contrast),
+        "is_dark": bool(settings.is_dark),
+        "sound_enabled": bool(settings.sound_enabled),
     }
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")

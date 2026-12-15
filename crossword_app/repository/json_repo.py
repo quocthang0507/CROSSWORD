@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
 from crossword_app.models.entities import DataDocument
+from crossword_app.repository.interfaces import PuzzleSetRepository
 from crossword_app.services.validation import ValidationReport, validate_document
 
 
-class JsonPuzzleSetRepository:
+class JsonPuzzleSetRepository(PuzzleSetRepository):
     """JSON-file repository with validation and basic anomaly detection."""
 
     def __init__(self, file_path: Path) -> None:
@@ -43,11 +46,31 @@ class JsonPuzzleSetRepository:
         return doc, report
 
     def save(self, doc: DataDocument) -> None:
-        """Save JSON data to disk (pretty-printed)."""
+        """Save JSON data to disk atomically (pretty-printed)."""
         self._file_path.parent.mkdir(parents=True, exist_ok=True)
         data = doc.to_dict()
-        text = json.dumps(data, ensure_ascii=False, indent=2)
-        self._file_path.write_text(text + "\n", encoding="utf-8")
+        text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+        tmp_name: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=self._file_path.parent,
+                prefix=".puzzles_",
+                suffix=".tmp",
+                delete=False,
+            ) as tf:
+                tmp_name = tf.name
+                tf.write(text)
+                tf.flush()
+            os.replace(tmp_name, self._file_path)
+            tmp_name = None
+        finally:
+            if tmp_name is not None:
+                try:
+                    os.unlink(tmp_name)
+                except OSError:
+                    pass
 
 
 def ensure_sample_data(file_path: Path) -> None:
