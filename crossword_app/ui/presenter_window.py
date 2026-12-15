@@ -64,16 +64,28 @@ class PresenterWindow(QWidget):
         self._title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._title.setObjectName("Title")
 
+        self._progress_badge = QLabel("")
+        self._progress_badge.setObjectName("Badge")
+
         self._btn_exit = QPushButton("Thoát")
+        self._btn_exit.setAccessibleName("Thoát chế độ trình chiếu")
+        self._btn_exit.setToolTip("Đóng cửa sổ trình chiếu (Esc)")
         self._btn_exit.clicked.connect(self.close)
         QShortcut(QKeySequence(Qt.Key.Key_Escape), self, activated=self.close)
 
+        self._zoom_label = QLabel("100%")
+        self._zoom_label.setObjectName("Badge")
+
         self._btn_zoom_out = QPushButton("-")
         self._btn_zoom_out.setFixedWidth(36)
+        self._btn_zoom_out.setAccessibleName("Thu nhỏ màn hình trình chiếu")
+        self._btn_zoom_out.setToolTip("Thu nhỏ (Ctrl+-)")
         self._btn_zoom_out.clicked.connect(self._zoom_out)
 
         self._btn_zoom_in = QPushButton("+")
         self._btn_zoom_in.setFixedWidth(36)
+        self._btn_zoom_in.setAccessibleName("Phóng to màn hình trình chiếu")
+        self._btn_zoom_in.setToolTip("Phóng to (Ctrl++)")
         self._btn_zoom_in.clicked.connect(self._zoom_in)
 
         QShortcut(QKeySequence("Ctrl++"), self, activated=self._zoom_in)
@@ -93,7 +105,9 @@ class PresenterWindow(QWidget):
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
         header.setSpacing(8)
+        header.addWidget(self._progress_badge, 0)
         header.addWidget(self._title, 1)
+        header.addWidget(self._zoom_label, 0)
         header.addWidget(self._btn_zoom_out, 0)
         header.addWidget(self._btn_zoom_in, 0)
         header.addWidget(self._btn_exit, 0)
@@ -141,10 +155,16 @@ class PresenterWindow(QWidget):
         app = QApplication.instance()
         if app is not None:
             try:
-                app.screenAdded.connect(lambda _s=None: self._on_screens_changed())
-                app.screenRemoved.connect(lambda _s=None: self._on_screens_changed())
+                app.screenAdded.connect(self._on_screens_changed)
+                app.screenRemoved.connect(self._on_screens_changed)
             except Exception:  # noqa: BLE001
                 pass
+
+    def refresh_theme(self) -> None:
+        """Refresh styling and colors immediately when theme changes."""
+        self._apply_presenter_style()
+        self._render()
+        self.update()
 
     def apply_settings(self, settings: AppSettings) -> None:
         self._settings = settings
@@ -172,7 +192,7 @@ class PresenterWindow(QWidget):
         else:
             self.setStyleSheet("")
 
-    def _on_screens_changed(self) -> None:
+    def _on_screens_changed(self, _screen=None) -> None:
         if not self.isVisible():
             return
         if not bool(getattr(self._settings, "presenter_keep_on_secondary", True)):
@@ -282,6 +302,7 @@ class PresenterWindow(QWidget):
         if abs(value - self._zoom) < 1e-6:
             return
         self._zoom = value
+        self._zoom_label.setText(f"{int(round(self._zoom * 100))}%")
         self._render()
 
     def _clear_grid(self) -> None:
@@ -293,8 +314,10 @@ class PresenterWindow(QWidget):
 
     def _render(self) -> None:
         self._clear_grid()
+        self._zoom_label.setText(f"{int(round(self._zoom * 100))}%")
         if not self._state or not self._state.puzzle_set:
             self._title.setText(APP_NAME)
+            self._progress_badge.setText("")
             self._clue.setText("")
             self._answer.setText("")
             return
@@ -310,6 +333,11 @@ class PresenterWindow(QWidget):
         self._answer.setText(self._state.answer_display_text)
 
         layout = build_layout(puzzle_set)
+        total_q = len(puzzle_set.questions)
+        solved_q = len(self._state.revealed)
+        secret_masked = layout.vertical_answer_masked(self._state.revealed, self._state.hinted)
+        secret_spaced = " ".join(secret_masked) if secret_masked else ""
+        self._progress_badge.setText(f"{solved_q}/{total_q} • {secret_spaced}" if total_q else "")
 
         highlight = self.palette().color(QPalette.ColorRole.Highlight)
         highlight_text = self.palette().color(QPalette.ColorRole.HighlightedText)
@@ -333,11 +361,11 @@ class PresenterWindow(QWidget):
 
         h = max(1, self.height())
         w = max(1, self.width())
-        base = max(1, int(min(h, w)))
+        min_dim = max(1, int(min(h, w)))
 
-        title_max = max(16, min(52, int(base * 0.045)))
-        clue_max = max(18, min(72, int(base * 0.060)))
-        answer_max = max(18, min(72, int(base * 0.055)))
+        title_max = max(16, min(52, int(min_dim * 0.045)))
+        clue_max = max(18, min(72, int(min_dim * 0.060)))
+        answer_max = max(18, min(72, int(min_dim * 0.055)))
 
         self._title.setFont(
             fit_font_to_label(
@@ -568,5 +596,15 @@ class PresenterWindow(QWidget):
             QTimer.singleShot(0, self._render)
 
     def closeEvent(self, event) -> None:  # noqa: N802
+        app = QApplication.instance()
+        if app is not None:
+            try:
+                app.screenAdded.disconnect(self._on_screens_changed)
+            except Exception:  # noqa: BLE001
+                pass
+            try:
+                app.screenRemoved.disconnect(self._on_screens_changed)
+            except Exception:  # noqa: BLE001
+                pass
         self.closed.emit()
         super().closeEvent(event)
