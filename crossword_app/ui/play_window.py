@@ -39,6 +39,7 @@ from crossword_app.ui.font_fitting import dpi_scale, fit_font_to_label
 from crossword_app.ui.presenter_window import PresenterWindow
 from crossword_app.ui.dialogs import SettingsDialog
 from crossword_app.ui.sound import SoundManager
+from crossword_app.ui.theme import set_widget_property
 from crossword_app.ui.widgets.secret_word_view import SecretWordView
 from crossword_app.ui.widgets.virtual_keyboard import VirtualKeyboardWidget
 
@@ -295,12 +296,9 @@ class PlayWindow(QWidget):
         left_header.addWidget(self._set_name)
         left_header.addWidget(self._progress_text)
         header_layout.addLayout(left_header, 2)
-        header_layout.addWidget(self._progress_bar, 2)
-        header_layout.addWidget(btn_zoom_out, 0)
-        header_layout.addWidget(btn_zoom_in, 0)
+        header_layout.addWidget(self._progress_bar, 3)
         header_layout.addWidget(self._btn_sound, 0)
         header_layout.addWidget(self._btn_keyboard, 0)
-        header_layout.addWidget(btn_restart, 0)
         header_layout.addWidget(btn_present, 0)
         header_layout.addWidget(btn_settings, 0)
         header_layout.addWidget(btn_theme, 0)
@@ -310,6 +308,9 @@ class PlayWindow(QWidget):
         chooser.setSpacing(8)
         chooser.addWidget(QLabel("Bộ đề:"))
         chooser.addWidget(self._combo, 1)
+        chooser.addWidget(btn_zoom_out, 0)
+        chooser.addWidget(btn_zoom_in, 0)
+        chooser.addWidget(btn_restart, 0)
 
         root = QHBoxLayout()
         root.setSpacing(12)
@@ -372,6 +373,11 @@ class PlayWindow(QWidget):
                 sound_enabled=bool(r.sound_enabled),
             )
         )
+
+    def _set_status(self, text: str, tone: str = "muted") -> None:
+        """Update the status label using semantic theme tones."""
+        set_widget_property(self._status, "tone", tone)
+        self._status.setText(text)
 
     def _on_sound_toggled(self, enabled: bool) -> None:
         self._sound.enabled = bool(enabled)
@@ -556,8 +562,7 @@ class PlayWindow(QWidget):
 
         self._render_grid()
         self._sound.play_correct()
-        self._status.setText("Đã hiện đáp án.")
-        self._status.setStyleSheet("font-weight: 700; color: palette(dark);")
+        self._set_status("Đã hiện đáp án.", tone="muted")
         self._answer_display.setText(f"Đáp án: {get_horizontal_display_pretty(self._current_question)}")
         self._update_question_text_fonts()
 
@@ -611,18 +616,41 @@ class PlayWindow(QWidget):
             self._combo.setCurrentIndex(0)
             self._on_set_changed(0)
         else:
-            self._current_set = None
-            self._clear_grid()
+            self._show_empty_state()
 
     def _on_set_changed(self, index: int) -> None:
         """Handle selected set changes."""
         set_id = self._combo.itemData(index)
         if not set_id:
-            self._current_set = None
-            self._clear_grid()
+            self._show_empty_state()
             return
         self._current_set = self._service.get_set(str(set_id))
         self._reset_play_state()
+
+    def _show_empty_state(self) -> None:
+        """Show a helpful empty state when no puzzle sets are available."""
+        self._current_set = None
+        self._current_question = None
+        self._revealed = set()
+        self._hint_revealed = {}
+        self._hints_used = 0
+        self._set_hint_mode(False, rerender=False)
+        self._clear_grid()
+        self._secret_view.render_masked("", cell_size=self._cell_size, zoom=self._zoom)
+        self._update_header()
+        self._clue_meta.setVisible(False)
+        self._clue.setText(
+            "Chưa có bộ đề nào. Hãy quay lại và mở 'Quản lý câu hỏi' để tạo bộ đề đầu tiên."
+        )
+        self._set_status("", tone="muted")
+        self._answer_display.setText("")
+        self._answer.setText("")
+        self._answer.setEnabled(False)
+        self._btn_submit.setEnabled(False)
+        self._btn_hint.setEnabled(False)
+        self._btn_guess_secret.setEnabled(False)
+        self._update_question_text_fonts()
+        self._sync_presenter()
 
     def _reset_play_state(self) -> None:
         """Reset game progress for the currently loaded set."""
@@ -636,11 +664,13 @@ class PlayWindow(QWidget):
         self._clue_meta.setVisible(False)
         self._clue_meta.setText("")
         self._clue.setText("Chọn số thứ tự để xem câu hỏi.")
-        self._status.setText("")
+        self._set_status("", tone="muted")
         self._answer_display.setText("")
         self._answer.setText("")
         self._answer.setEnabled(True)
         self._btn_submit.setEnabled(True)
+        self._btn_hint.setEnabled(bool(self._current_set and self._current_set.questions))
+        self._btn_guess_secret.setEnabled(bool(self._current_set and self._current_set.questions))
         if getattr(self, "_btn_reveal_row", None) is not None:
             self._btn_reveal_row.setEnabled(False)
         self._render_grid()
@@ -736,20 +766,20 @@ class PlayWindow(QWidget):
                 qnum = get_row_question_number(self._current_set, q)
                 is_solved_q = q.id in self._revealed
                 is_selected_q = selected_row0 is not None and row0 == selected_row0
-                btn = QPushButton(f"✓ {qnum}" if is_solved_q else str(qnum))
+                btn = QPushButton(str(qnum))
                 btn.setFont(button_font)
-                btn.setFixedSize(max(64, cell_size + 22), cell_size)
+                btn.setFixedSize(max(60, cell_size + 18), cell_size)
                 if is_selected_q:
                     btn.setProperty("variant", "primary")
                 elif is_solved_q:
-                    btn.setStyleSheet(
-                        f"background: {alternate_base.name()}; color: {highlight.name()}; font-weight: 800;"
-                    )
+                    btn.setProperty("state", "solved")
+                btn.setAccessibleName(f"Câu {qnum}" + (" đã giải" if is_solved_q else ""))
+                btn.setToolTip(f"Câu {qnum} (đã giải)" if is_solved_q else f"Chọn câu {qnum}")
                 btn.clicked.connect(lambda checked=False, qq=q: self._select_question(qq))
                 self._grid.addWidget(btn, row0 + 1, 0)
             else:
                 spacer = QLabel("")
-                spacer.setFixedSize(max(64, cell_size + 22), cell_size)
+                spacer.setFixedSize(max(60, cell_size + 18), cell_size)
                 self._grid.addWidget(spacer, row0 + 1, 0)
 
             start_col = layout.row_start_cols.get(row0, 0)
@@ -884,8 +914,7 @@ class PlayWindow(QWidget):
             self._btn_hint.setChecked(self._hint_mode)
             self._btn_hint.blockSignals(False)
         if self._hint_mode:
-            self._status.setStyleSheet("font-weight: 700; color: palette(dark);")
-            self._status.setText("Chọn một ô chưa mở để xem gợi ý (Esc để hủy).")
+            self._set_status("Chọn một ô chưa mở để xem gợi ý (Esc để hủy).", tone="info")
         if rerender and self._current_set:
             self._render_grid()
             self._sync_presenter()
@@ -912,22 +941,19 @@ class PlayWindow(QWidget):
 
             if qid and idx0 >= 0 and self._current_set is not None:
                 if qid in self._revealed:
-                    self._status.setStyleSheet("font-weight: 700; color: palette(dark);")
-                    self._status.setText("Hàng này đã giải xong. Hãy chọn ô ở hàng khác.")
+                    self._set_status("Hàng này đã giải xong. Hãy chọn ô ở hàng khác.", tone="warning")
                     return True
                 q = next((qq for qq in self._current_set.questions if qq.id == qid), None)
                 if q is not None:
                     letters = get_horizontal_display_letters(q)
                     if 0 <= idx0 < len(letters):
                         if idx0 in self._hint_revealed.get(qid, set()):
-                            self._status.setStyleSheet("font-weight: 700; color: palette(dark);")
-                            self._status.setText("Ô này đã mở rồi. Hãy chọn ô khác chưa mở.")
+                            self._set_status("Ô này đã mở rồi. Hãy chọn ô khác chưa mở.", tone="warning")
                             return True
                         self._hint_revealed.setdefault(qid, set()).add(idx0)
                         self._hints_used += 1
                         self._set_hint_mode(False, rerender=False)
-                        self._status.setStyleSheet("font-weight: 700; color: palette(highlight);")
-                        self._status.setText("Đã mở 1 ô gợi ý.")
+                        self._set_status("Đã mở 1 ô gợi ý.", tone="info")
                         self._render_grid()
                         self._sync_presenter()
                         return True
@@ -1037,8 +1063,7 @@ class PlayWindow(QWidget):
             self._btn_submit.setEnabled(False)
             if getattr(self, "_btn_reveal_row", None) is not None:
                 self._btn_reveal_row.setEnabled(False)
-            self._status.setStyleSheet("font-weight: 800; color: palette(dark);")
-            self._status.setText("Hàng này đã giải xong (đã khóa).")
+            self._set_status("Hàng này đã giải xong (đã khóa).", tone="muted")
             self._answer_display.setText(f"Đáp án: {get_horizontal_display_pretty(question)}")
             self._update_question_text_fonts()
             return
@@ -1090,8 +1115,7 @@ class PlayWindow(QWidget):
                 self._btn_reveal_row.setEnabled(False)
             if self._current_question is not None:
                 self._answer_display.setText(f"Đáp án: {get_horizontal_display_pretty(self._current_question)}")
-            self._status.setStyleSheet("font-weight: 800; color: palette(highlight);")
-            self._status.setText("Chính xác! Bạn đã đoán đúng từ khóa bí mật!")
+            self._set_status("Chính xác! Bạn đã đoán đúng từ khóa bí mật!", tone="success")
             self._render_grid()
             self._update_question_text_fonts()
             self._sound.play_win()
@@ -1103,8 +1127,7 @@ class PlayWindow(QWidget):
             )
         else:
             self._sound.play_wrong()
-            self._status.setStyleSheet("font-weight: 700; color: palette(dark);")
-            self._status.setText("Từ khóa bí mật chưa đúng. Hãy thử lại!")
+            self._set_status("Từ khóa bí mật chưa đúng. Hãy thử lại!", tone="error")
             self._update_question_text_fonts()
             self._sync_presenter()
 
@@ -1117,8 +1140,7 @@ class PlayWindow(QWidget):
 
         user = display_to_plain_answer(self._answer.text())
         if not user:
-            self._status.setStyleSheet("font-weight: 700; color: palette(dark);")
-            self._status.setText("Vui lòng nhập đáp án.")
+            self._set_status("Vui lòng nhập đáp án.", tone="warning")
             self._update_question_text_fonts()
             return
 
@@ -1135,8 +1157,7 @@ class PlayWindow(QWidget):
             self._render_grid()
 
             self._sound.play_correct()
-            self._status.setText("Đúng rồi!")
-            self._status.setStyleSheet("font-weight: 700; color: palette(highlight);")
+            self._set_status("Đúng rồi!", tone="success")
             self._answer_display.setText(f"Đáp án: {get_horizontal_display_pretty(self._current_question)}")
             self._update_question_text_fonts()
 
@@ -1174,8 +1195,7 @@ class PlayWindow(QWidget):
             )
 
             attempt = self._attempts[qid]
-            self._status.setStyleSheet("font-weight: 700; color: palette(dark);")
-            self._status.setText(f"Chưa đúng. Thử lại (lần {attempt}).")
+            self._set_status(f"Chưa đúng. Thử lại (lần {attempt}).", tone="error")
 
             # Small fun hint after a few wrong tries
             if attempt >= 3:

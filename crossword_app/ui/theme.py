@@ -124,12 +124,9 @@ QPushButton[variant="primary"]:disabled {
     border-color: palette(mid);
     color: palette(base);
 }
-QPushButton[variant="danger"] {
-    border: 1px solid #ef4444;
-    color: #ef4444;
-}
-QPushButton[variant="danger"]:hover {
-    background: rgba(239, 68, 68, 0.12);
+QPushButton[variant="danger"]:disabled {
+    color: palette(mid);
+    border-color: palette(mid);
 }
 
 QLineEdit, QTextEdit, QSpinBox, QComboBox {
@@ -230,10 +227,69 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 """
 
 
-def _build_base_qss(*, base_font_pt: int) -> str:
+def set_widget_property(widget, name: str, value: object) -> None:
+    """Set a dynamic Qt property and re-polish widget styling safely."""
+    widget.setProperty(name, value)
+    style = widget.style()
+    if style is not None:
+        style.unpolish(widget)
+        style.polish(widget)
+    widget.update()
+
+
+def _build_base_qss(*, base_font_pt: int, is_dark: bool) -> str:
     base_font_pt = int(base_font_pt)
     base_font_pt = max(8, min(24, base_font_pt))
-    return "\n".join([f"QWidget {{ font-size: {base_font_pt}pt; }}", _BASE_QSS_REST.lstrip("\n")])
+
+    if is_dark:
+        tokens = {
+            "success": "#4ADE80",
+            "success_bg": "#14532D",
+            "error": "#FCA5A5",
+            "error_bg": "rgba(248, 113, 113, 0.16)",
+            "warning": "#FBBF24",
+            "info": "#93C5FD",
+            "muted": "#CBD5E1",
+        }
+    else:
+        tokens = {
+            "success": "#15803D",
+            "success_bg": "#DCFCE7",
+            "error": "#B91C1C",
+            "error_bg": "rgba(185, 28, 28, 0.10)",
+            "warning": "#B45309",
+            "info": "#1D4ED8",
+            "muted": "#475569",
+        }
+
+    semantic_qss = f"""
+QLabel[tone="success"] {{ color: {tokens["success"]}; font-weight: 700; }}
+QLabel[tone="error"] {{ color: {tokens["error"]}; font-weight: 700; }}
+QLabel[tone="warning"] {{ color: {tokens["warning"]}; font-weight: 700; }}
+QLabel[tone="info"] {{ color: {tokens["info"]}; font-weight: 700; }}
+QLabel[tone="muted"] {{ color: {tokens["muted"]}; font-weight: 700; }}
+
+QPushButton[state="solved"] {{
+    background: {tokens["success_bg"]};
+    color: {tokens["success"]};
+    border: 1px solid {tokens["success"]};
+    font-weight: 800;
+}}
+QPushButton[variant="danger"] {{
+    border: 1px solid {tokens["error"]};
+    color: {tokens["error"]};
+}}
+QPushButton[variant="danger"]:hover {{
+    background: {tokens["error_bg"]};
+}}
+"""
+    return "\n".join(
+        [
+            f"QWidget {{ font-size: {base_font_pt}pt; }}",
+            _BASE_QSS_REST.lstrip("\n"),
+            semantic_qss.lstrip("\n"),
+        ]
+    )
 
 
 def apply_light_theme(app: QApplication) -> None:
@@ -248,14 +304,14 @@ def apply_light_theme(app: QApplication) -> None:
     alt_base = QColor(241, 245, 249)
     text = QColor(15, 23, 42)
     disabled_text = QColor(148, 163, 184)
-    placeholder = QColor(148, 163, 184)
+    placeholder = QColor(100, 116, 139)
 
-    # Accent
-    highlight = QColor(59, 130, 246)
+    # Accent (#2563EB meets WCAG AA >= 4.5:1 against white text)
+    highlight = QColor(37, 99, 235)
     highlighted_text = QColor(255, 255, 255)
 
     mid = QColor(203, 213, 225)
-    dark = QColor(100, 116, 139)
+    dark = QColor(71, 85, 105)
 
     palette.setColor(QPalette.ColorRole.Window, window)
     palette.setColor(QPalette.ColorRole.Base, base)
@@ -279,7 +335,7 @@ def apply_light_theme(app: QApplication) -> None:
     app.setPalette(palette)
 
     base_font_pt = int(getattr(app, "_crossword_base_font_pt", 11))
-    app.setStyleSheet(_build_base_qss(base_font_pt=base_font_pt))
+    app.setStyleSheet(_build_base_qss(base_font_pt=base_font_pt, is_dark=False))
 
 
 def apply_dark_theme(app: QApplication) -> None:
@@ -295,12 +351,12 @@ def apply_dark_theme(app: QApplication) -> None:
     disabled_text = QColor(148, 163, 184)
     placeholder = QColor(148, 163, 184)
 
-    highlight = QColor(96, 165, 250)     # blue-400
-    # Keep highlighted text high-contrast on the accent background.
+    # Accent (#2563EB meets WCAG AA >= 4.5:1 against white text)
+    highlight = QColor(37, 99, 235)
     highlighted_text = QColor(255, 255, 255)
 
     mid = QColor(71, 85, 105)
-    dark = QColor(148, 163, 184)
+    dark = QColor(203, 213, 225)
 
     palette.setColor(QPalette.ColorRole.Window, window)
     palette.setColor(QPalette.ColorRole.Base, base)
@@ -323,7 +379,7 @@ def apply_dark_theme(app: QApplication) -> None:
     app.setPalette(palette)
 
     base_font_pt = int(getattr(app, "_crossword_base_font_pt", 11))
-    app.setStyleSheet(_build_base_qss(base_font_pt=base_font_pt))
+    app.setStyleSheet(_build_base_qss(base_font_pt=base_font_pt, is_dark=True))
 
 
 @dataclass

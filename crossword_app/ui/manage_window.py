@@ -33,6 +33,7 @@ from crossword_app.services.puzzle_service import PuzzleService
 from crossword_app.services.text_utils import sanitize_filename
 from crossword_app.services.validation import validate_document
 from crossword_app.ui.dialogs import QuestionDialog, SetDialog, SettingsDialog, ValidationReportDialog
+from crossword_app.ui.theme import set_widget_property
 
 
 class ManageWindow(QWidget):
@@ -223,13 +224,8 @@ class ManageWindow(QWidget):
     def _set_dirty(self, dirty: bool) -> None:
         self._dirty = bool(dirty)
         self.setWindowTitle(f"{self._base_title} *" if self._dirty else self._base_title)
-        self._btn_save.setProperty("variant", "primary" if self._dirty else "")
         self._btn_save.setText("Lưu JSON *" if self._dirty else "Lưu JSON")
-        style = self._btn_save.style()
-        if style is not None:
-            style.unpolish(self._btn_save)
-            style.polish(self._btn_save)
-        self._btn_save.update()
+        set_widget_property(self._btn_save, "variant", "primary" if self._dirty else "")
 
     def refresh_theme(self) -> None:
         """Refresh the window after a theme change."""
@@ -402,7 +398,7 @@ class ManageWindow(QWidget):
         if select_question_id:
             self._select_question_by_id(select_question_id)
 
-        # Update diagnostic note.
+        # Update diagnostic and empty-state note.
         parts: list[str] = []
         if duplicates:
             parts.append(f"Trùng vị trí hàng dọc: {duplicates}")
@@ -410,10 +406,19 @@ class ManageWindow(QWidget):
             parts.append(f"Thiếu vị trí hàng dọc: {missing}")
         if invalid_rows:
             parts.append(f"Hàng dọc không hợp lệ ở câu #: {invalid_rows}")
+
         if parts:
-            self._vrow_note.setStyleSheet("font-weight: 700; color: palette(dark);")
+            tone = "error" if (duplicates or invalid_rows) else "warning"
+            set_widget_property(self._vrow_note, "tone", tone)
             self._vrow_note.setText(" | ".join(parts))
+        elif question_count == 0:
+            set_widget_property(self._vrow_note, "tone", "warning")
+            self._vrow_note.setText("Bộ đề chưa có câu hỏi. Bấm 'Thêm câu' để bắt đầu.")
+        elif self._questions.rowCount() == 0 and query:
+            set_widget_property(self._vrow_note, "tone", "warning")
+            self._vrow_note.setText("Không tìm thấy câu hỏi phù hợp với từ khóa tìm kiếm.")
         else:
+            set_widget_property(self._vrow_note, "tone", "muted")
             self._vrow_note.setText("")
 
     def _add_set(self) -> None:
@@ -617,10 +622,14 @@ class ManageWindow(QWidget):
         try:
             self._service.save()
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.critical(self, "Lỗi", f"Không thể lưu JSON: {exc}")
+            QMessageBox.critical(
+                self,
+                "Lỗi lưu dữ liệu",
+                f"Không thể lưu JSON. Hãy kiểm tra lỗi bên dưới rồi thử lại:\n\n{exc}",
+            )
             return False
         self._set_dirty(False)
-        QMessageBox.information(self, "OK", "Đã lưu JSON.")
+        QMessageBox.information(self, "Đã lưu", "Đã lưu toàn bộ thay đổi vào file JSON.")
         return True
 
     def closeEvent(self, event) -> None:  # noqa: N802

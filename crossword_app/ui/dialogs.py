@@ -142,7 +142,7 @@ class QuestionDialog(QDialog):
 
         self._error_label = QLabel("")
         self._error_label.setWordWrap(True)
-        self._error_label.setStyleSheet("color: #ef4444; font-weight: 700;")
+        self._error_label.setProperty("tone", "error")
         self._error_label.setVisible(False)
 
         self._display.textChanged.connect(self._on_display_changed)
