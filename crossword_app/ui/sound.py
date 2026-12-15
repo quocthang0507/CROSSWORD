@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import atexit
 import math
+import shutil
 import sys
 import tempfile
 import wave
@@ -19,7 +21,7 @@ class SoundManager:
         self._correct = None
         self._wrong = None
         self._win = None
-        self._tmp_dir = Path(tempfile.mkdtemp(prefix="crossword_sfx_"))
+        self._tmp_dir: Path | None = None
 
         # Prefer user-provided sounds.
         self._external_dir = _get_external_sound_dir()
@@ -32,7 +34,8 @@ class SoundManager:
             return
 
         self._available = True
-        correct_path, wrong_path, win_path = _resolve_sound_paths(self._external_dir, self._tmp_dir)
+        correct_path, wrong_path, win_path, created_tmp = _resolve_sound_paths(self._external_dir)
+        self._tmp_dir = created_tmp
 
         self._correct = QSoundEffect()
         self._correct.setSource(QUrl.fromLocalFile(str(correct_path)))
@@ -110,6 +113,7 @@ def _get_external_sound_dir() -> Path:
     # Candidate locations (first existing wins):
     # - <exe_dir>/assets/sounds
     # - (macOS .app) <folder_containing_.app>/assets/sounds
+    # - <sys._MEIPASS>/assets/sounds
     if getattr(sys, "frozen", False):
         exe_path = Path(sys.executable).resolve()
         candidates: list[Path] = [exe_path.parent / "assets" / "sounds"]
@@ -119,6 +123,12 @@ def _get_external_sound_dir() -> Path:
         if sys.platform == "darwin":
             try:
                 candidates.append(exe_path.parents[3] / "assets" / "sounds")
+            except Exception:  # noqa: BLE001
+                pass
+
+        if hasattr(sys, "_MEIPASS"):
+            try:
+                candidates.append(Path(getattr(sys, "_MEIPASS")).resolve() / "assets" / "sounds")  # type: ignore[arg-type]
             except Exception:  # noqa: BLE001
                 pass
 
@@ -133,20 +143,28 @@ def _get_external_sound_dir() -> Path:
     return root / "assets" / "sounds"
 
 
-def _resolve_sound_paths(external_dir: Path, tmp_dir: Path) -> tuple[Path, Path, Path]:
-    """Resolve sound file paths, preferring external WAVs, otherwise generate simple beeps."""
-    external_correct = external_dir / "correct.wav"
-    external_wrong = external_dir / "wrong.wav"
-    external_win = external_dir / "win.wav"
+def _resolve_sound_paths(external_dir: Path) -> tuple[Path, Path, Path, Path | None]:
+    """Resolve sound file paths individually, generating only missing WAVs."""
+    specs = [
+        ("correct.wav", 880, 120),
+        ("wrong.wav", 220, 160),
+        ("win.wav", 660, 260),
+    ]
 
-    if external_correct.exists() and external_wrong.exists() and external_win.exists():
-        return external_correct, external_wrong, external_win
+    tmp_dir: Path | None = None
+    resolved: list[Path] = []
+    for filename, freq_hz, duration_ms in specs:
+        ext_path = external_dir / filename
+        if ext_path.exists():
+            resolved.append(ext_path)
+            continue
 
-    correct_path = tmp_dir / "correct.wav"
-    wrong_path = tmp_dir / "wrong.wav"
-    win_path = tmp_dir / "win.wav"
+        if tmp_dir is None:
+            tmp_dir = Path(tempfile.mkdtemp(prefix="crossword_sfx_"))
+            atexit.register(shutil.rmtree, tmp_dir, True)
 
-    _write_beep_wav(correct_path, freq_hz=880, duration_ms=120)
-    _write_beep_wav(wrong_path, freq_hz=220, duration_ms=160)
-    _write_beep_wav(win_path, freq_hz=660, duration_ms=260)
-    return correct_path, wrong_path, win_path
+        gen_path = tmp_dir / filename
+        _write_beep_wav(gen_path, freq_hz=freq_hz, duration_ms=duration_ms)
+        resolved.append(gen_path)
+
+    return resolved[0], resolved[1], resolved[2], tmp_dir

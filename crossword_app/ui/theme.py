@@ -10,8 +10,32 @@ _BASE_QSS_REST = """
 
 QLabel#Title {
     font-size: 20pt;
-    font-weight: 700;
+    font-weight: 800;
     padding: 4px 0px;
+}
+
+QLabel#Subtitle {
+    color: palette(dark);
+    font-weight: 500;
+}
+
+QLabel#SectionTitle {
+    font-weight: 700;
+    color: palette(dark);
+}
+
+QLabel#Badge {
+    background: palette(alternate-base);
+    border: 1px solid palette(mid);
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-weight: 700;
+}
+
+QFrame#Card {
+    background: palette(base);
+    border: 1px solid palette(mid);
+    border-radius: 14px;
 }
 
 QFrame#CluePanel {
@@ -71,9 +95,42 @@ QPushButton {
     border: 1px solid palette(mid);
     border-radius: 8px;
     background: palette(base);
+    font-weight: 600;
 }
 QPushButton:hover { border-color: palette(dark); }
+QPushButton:focus { border: 2px solid palette(highlight); }
 QPushButton:pressed { background: palette(alternate-base); }
+QPushButton:disabled {
+    color: palette(mid);
+    background: palette(alternate-base);
+}
+QPushButton:checked {
+    background: palette(alternate-base);
+    border: 2px solid palette(highlight);
+    color: palette(window-text);
+    font-weight: 700;
+}
+QPushButton[variant="primary"] {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+    border: 1px solid palette(highlight);
+    font-weight: 700;
+}
+QPushButton[variant="primary"]:hover {
+    border-color: palette(window-text);
+}
+QPushButton[variant="primary"]:disabled {
+    background: palette(mid);
+    border-color: palette(mid);
+    color: palette(base);
+}
+QPushButton[variant="danger"] {
+    border: 1px solid #ef4444;
+    color: #ef4444;
+}
+QPushButton[variant="danger"]:hover {
+    background: rgba(239, 68, 68, 0.12);
+}
 
 QLineEdit, QTextEdit, QSpinBox, QComboBox {
     padding: 6px 8px;
@@ -81,6 +138,9 @@ QLineEdit, QTextEdit, QSpinBox, QComboBox {
     border-radius: 8px;
     background: palette(base);
     color: palette(window-text);
+}
+QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QComboBox:focus {
+    border: 2px solid palette(highlight);
 }
 
 QComboBox:hover {
@@ -140,6 +200,33 @@ QHeaderView::section {
     padding: 8px;
     font-weight: 600;
 }
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 2px;
+}
+QScrollBar::handle:vertical {
+    background: palette(mid);
+    border-radius: 5px;
+    min-height: 24px;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 2px;
+}
+QScrollBar::handle:horizontal {
+    background: palette(mid);
+    border-radius: 5px;
+    min-width: 24px;
+}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+    width: 0px;
+}
 """
 
 
@@ -161,6 +248,7 @@ def apply_light_theme(app: QApplication) -> None:
     alt_base = QColor(241, 245, 249)
     text = QColor(15, 23, 42)
     disabled_text = QColor(148, 163, 184)
+    placeholder = QColor(148, 163, 184)
 
     # Accent
     highlight = QColor(59, 130, 246)
@@ -180,6 +268,8 @@ def apply_light_theme(app: QApplication) -> None:
     palette.setColor(QPalette.ColorRole.HighlightedText, highlighted_text)
     palette.setColor(QPalette.ColorRole.Mid, mid)
     palette.setColor(QPalette.ColorRole.Dark, dark)
+    if hasattr(QPalette.ColorRole, "PlaceholderText"):
+        palette.setColor(QPalette.ColorRole.PlaceholderText, placeholder)
 
     # Disabled state colors
     palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, disabled_text)
@@ -203,6 +293,7 @@ def apply_dark_theme(app: QApplication) -> None:
     alt_base = QColor(51, 65, 85)        # slate-700
     text = QColor(226, 232, 240)         # slate-200
     disabled_text = QColor(148, 163, 184)
+    placeholder = QColor(148, 163, 184)
 
     highlight = QColor(96, 165, 250)     # blue-400
     # Keep highlighted text high-contrast on the accent background.
@@ -222,6 +313,8 @@ def apply_dark_theme(app: QApplication) -> None:
     palette.setColor(QPalette.ColorRole.HighlightedText, highlighted_text)
     palette.setColor(QPalette.ColorRole.Mid, mid)
     palette.setColor(QPalette.ColorRole.Dark, dark)
+    if hasattr(QPalette.ColorRole, "PlaceholderText"):
+        palette.setColor(QPalette.ColorRole.PlaceholderText, placeholder)
 
     palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, disabled_text)
     palette.setColor(QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText, disabled_text)

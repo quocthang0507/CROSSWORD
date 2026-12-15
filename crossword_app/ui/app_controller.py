@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, Qt
@@ -31,7 +32,7 @@ class AppController(QObject):
         self._service = PuzzleService(data_file)
         self._settings_path = data_file.parent / "settings.json"
         self._settings: AppSettings = load_settings(self._settings_path)
-        self._theme = ThemeManager(is_dark=False, base_font_pt=self._settings.base_font_pt)
+        self._theme = ThemeManager(is_dark=self._settings.is_dark, base_font_pt=self._settings.base_font_pt)
 
         self._mode: ModeSelectorWindow | None = None
         self._manage: ManageWindow | None = None
@@ -41,6 +42,7 @@ class AppController(QObject):
         """Load data and show the mode selector window."""
         # Reload settings in case file changed externally.
         self._settings = load_settings(self._settings_path)
+        self._theme.is_dark = self._settings.is_dark
         self._theme.base_font_pt = self._settings.base_font_pt
         self._theme.apply(self._app)
         ensure_sample_data_from_default(self._data_file, self._default_data_file)
@@ -50,6 +52,7 @@ class AppController(QObject):
         self._mode = ModeSelectorWindow(on_toggle_theme=self._toggle_theme, on_about=self._open_about)
         self._mode.play_requested.connect(self._open_play)
         self._mode.manage_requested.connect(self._open_manage)
+        self._refresh_mode_summary()
         self._mode.show()
 
     def _open_about(self) -> None:
@@ -89,10 +92,24 @@ class AppController(QObject):
         self._mode.hide()
         win.showMaximized()
 
+    def _refresh_mode_summary(self) -> None:
+        """Update dataset summary displayed in the mode selector."""
+        if not self._mode:
+            return
+        try:
+            sets = self._service.list_sets()
+            set_count = len(sets)
+            question_count = sum(len(s.questions) for s in sets)
+        except Exception:  # noqa: BLE001
+            set_count = 0
+            question_count = 0
+        self._mode.set_summary(set_count, question_count)
+
     def _on_child_closed(self, which: str) -> None:
         """Return to mode selector when a child window closes."""
         if which == "manage":
             self._manage = None
+            self._refresh_mode_summary()
         elif which == "play":
             self._play = None
         if self._mode:
@@ -101,6 +118,8 @@ class AppController(QObject):
     def _toggle_theme(self) -> None:
         """Toggle application theme and refresh open windows."""
         self._theme.toggle(self._app)
+        self._settings = replace(self._settings, is_dark=bool(self._theme.is_dark))
+        save_settings(self._settings_path, self._settings)
         if self._mode:
             self._mode.refresh_theme()
         if self._manage:
@@ -113,7 +132,8 @@ class AppController(QObject):
         self._settings = settings
         save_settings(self._settings_path, settings)
 
-        # Apply base font size globally.
+        # Apply base font size and theme globally.
+        self._theme.is_dark = settings.is_dark
         self._theme.base_font_pt = settings.base_font_pt
         self._theme.apply(self._app)
 
